@@ -1295,7 +1295,7 @@ body.desktop_version .background-container .background-foreground {
 .log.a-game-log, .gamelogreview.a-game-log {
   position: relative;
 }
-.log.a-game-log .roundedbox, .gamelogreview.a-game-log .roundedbox {
+.log.a-game-log .roundedbox, .log.a-game-log.roundedbox, .gamelogreview.a-game-log .roundedbox, .gamelogreview.a-game-log.roundedbox {
   background: var(--bg-gradient-logs);
   padding-bottom: 5px;
 }
@@ -1361,15 +1361,15 @@ body.mobile_version .log.center-card-replaced-log, body.mobile_version .gamelogr
   margin-top: 0px;
 }
 
-body.desktop_version .a-game-log .playername[player-color=ffa500] {
+.a-game-log .playername[player-color=ffa500] {
   text-shadow: 1px 0 #1e4b39, -1px 0 #1e4b39, 0 1px #1e4b39, 0 -1px #1e4b39, 0.5px 0.5px #1e4b39, -0.5px -0.5px #1e4b39, 0.5px -0.5px #1e4b39, -0.5px 0.5px #1e4b39;
 }
 
-body.desktop_version .a-game-log .playername[player-color="008000"] {
+.a-game-log .playername[player-color="008000"] {
   text-shadow: 1px 0 #c7d7d0, -1px 0 #c7d7d0, 0 1px #c7d7d0, 0 -1px #c7d7d0, 0.5px 0.5px #c7d7d0, -0.5px -0.5px #c7d7d0, 0.5px -0.5px #c7d7d0, -0.5px 0.5px #c7d7d0;
 }
 
-body.desktop_version .a-game-log .playername[player-color="72c3b1"] {
+.a-game-log .playername[player-color="72c3b1"] {
   text-shadow: 1px 0 rgba(10, 40, 35, 0.7490196078), -1px 0 rgba(10, 40, 35, 0.7490196078), 0 1px rgba(10, 40, 35, 0.7490196078), 0 -1px rgba(10, 40, 35, 0.7490196078), 0.5px 0.5px rgba(10, 40, 35, 0.7490196078), -0.5px -0.5px rgba(10, 40, 35, 0.7490196078), 0.5px -0.5px rgba(10, 40, 35, 0.7490196078), -0.5px 0.5px rgba(10, 40, 35, 0.7490196078);
 }
 

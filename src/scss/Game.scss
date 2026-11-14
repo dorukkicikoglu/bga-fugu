@@ -397,7 +397,9 @@ body.desktop_version .background-container{
 //logs
 .log, .gamelogreview{
     &.a-game-log{ position: relative;
-        .roundedbox{ background: var(--bg-gradient-logs); padding-bottom: 5px; }
+        //&.roundedbox: in the mobile table log the row itself is the .roundedbox (no inner one); (0,3,0) beats
+        //BGA's .chatwindowlogs_zone .roundedbox and the shorthand replaces its rounded_b.png. no radius: desktop's is square too
+        .roundedbox, &.roundedbox{ background: var(--bg-gradient-logs); padding-bottom: 5px; }
     }
     &.gamelogreview{ background: var(--bg-gradient-logs); }
 
@@ -425,9 +427,10 @@ body.mobile_version{
     .log.swap-cards-log, .gamelogreview.swap-cards-log{ width: 100%; margin-left: 0%; }
     .log.center-card-replaced-log, .gamelogreview.center-card-replaced-log{ margin-left: 15%; margin-bottom: 0px; margin-top: 0px; }
 }
-body.desktop_version .a-game-log .playername[player-color="ffa500"]{ @include text-shade(#1e4b39, 1px); }
-body.desktop_version .a-game-log .playername[player-color="008000"]{ @include text-shade(#c7d7d0, 1px); } 
-body.desktop_version .a-game-log .playername[player-color="72c3b1"]{ @include text-shade(#0A2823BF, 1px); }
+//these player colors are hard to read on the log gradient (desktop, mobile table log and replay alike)
+.a-game-log .playername[player-color="ffa500"]{ @include text-shade(#1e4b39, 1px); }
+.a-game-log .playername[player-color="008000"]{ @include text-shade(#c7d7d0, 1px); }
+.a-game-log .playername[player-color="72c3b1"]{ @include text-shade(#0A2823BF, 1px); }
 //end logs
 
 //each pair's translate3d() midpoint is the old background-position drift's offset, solved from
