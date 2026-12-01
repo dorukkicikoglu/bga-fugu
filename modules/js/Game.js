@@ -1047,7 +1047,7 @@ class EndGameScoringHandler {
     constructor(game) {
         this.game = game;
         this.bodyClickHandler = null;
-        this.delayAfterFadeIns = 10000;
+        this.delayAfterFadeIns = 5000;
         this.scoringRowNames = ['bannerfish', 'pufferfish', 'octopus', 'corals', 'anchor', 'soloDifficultyPenalty', 'totalScore'];
     }
     async displayEndGameScore(endGameScoring) {

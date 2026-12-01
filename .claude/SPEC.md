@@ -74,7 +74,7 @@ Scored live after every swap (`Game::getPlayerScore`) and shown on player boards
 - The table ends once every player's game has ended (`NextPlayer` → `EndScore` → `gameEnd`).
 - Highest total wins. **Tie-break: fewer anchors** (`player_score_aux = -anchorCount`, `gameinfos` "The player with fewest anchors"). Still tied: shared win.
 - **Solo**: no winner with 0 points or less.
-- End-game table: one row per scoring type (plus the solo penalty row in solo), cells fading in one by one, a click anywhere fast-forwards, winners' names jump, and the winners get a bubble bath. In solo, a flavour text by total: 25+ (with the victory pufferfish image), 20+, 15+, 10+, below 10.
+- End-game table: one row per scoring type (plus the solo penalty row in solo), cells fading in one by one, a click anywhere fast-forwards, winners' names jump, and the winners get a bubble bath. Once it has all faded in, the game waits 5 seconds before moving on to its end. In solo, a flavour text by total: 25+ (with the victory pufferfish image), 20+, 15+, 10+, below 10.
 - Game progression: the share of facedown cards gone, among players whose game hasn't ended.
 
 ## Solo mode
