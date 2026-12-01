@@ -13,6 +13,7 @@ export class PlayerTurn {
     private swapButton: HTMLButtonElement;
     private badHalfWarningBox: ModalBoxHandler | null = null;
     private maxIndicatorTooltipAdded = false;
+    private swapScores: PlayerTurnArgs['_private']['swapScores'] = {}; //my score after each possible swap, from the server (active player only)
 
     constructor(private game: Game, private bga: Bga<FuguPlayer, FuguGamedatas>) {
     }
@@ -22,6 +23,7 @@ export class PlayerTurn {
      */
     onEnteringState(args: PlayerTurnArgs, isCurrentPlayerActive: boolean) {
         this.game.centerHandler.updatePlaceability(args.centerCardsPlaceability);
+        this.swapScores = args?._private?.swapScores ?? {};
 
         if (isCurrentPlayerActive) {
             //reserve a slot for the pass button inside the title itself; setTitle's args are substituted as raw HTML
@@ -58,6 +60,8 @@ export class PlayerTurn {
         this.game.swapLineHandler.hide();
         this.clearBadHalfWarning();
         this.removeMaxIndicator();
+        this.swapScores = {};
+        this.game.clearScorePreview(this.game.getMyPlayerID());
     }
 
     /**
@@ -70,6 +74,7 @@ export class PlayerTurn {
 
     passClicked() {
         this.game.swapLineHandler.hide();
+        this.game.clearScorePreview(this.game.getMyPlayerID()); //passing changes nothing, so the swap's preview would mislead
 
         const confirmationPromise = this.bga.dialogs.confirmation(_("Pass and END YOUR GAME?"));
 
@@ -85,6 +90,7 @@ export class PlayerTurn {
                 this.restoreSwapLineIfActionFails(this.bga.actions.performAction("actPass"));
             } else {
                 this.game.swapLineHandler.refresh(); //pass was cancelled, so the cards are still selected
+                this.game.centerHandler.refreshScorePreview();
             }
         });
     }
@@ -114,6 +120,7 @@ export class PlayerTurn {
 
     //performAction gives undefined if checkAction prevented the call, and rejects if the server refused it. either way
     //the cards are still selected, so the line that was hidden on click has to come back
+    //the score preview stays as it is (nothing touches it on click either): the same cards are still selected
     private restoreSwapLineIfActionFails(actionRequest: Promise<any> | undefined): void {
         if(!actionRequest){
             this.game.swapLineHandler.refresh();
@@ -217,4 +224,5 @@ export class PlayerTurn {
     }
 
     public getSwapButton(): HTMLButtonElement{ return this.swapButton };
+    public getSwapScore(centerCardID: number, handCardLocation: number): number | null{ return this.swapScores[centerCardID]?.[handCardLocation] ?? null; } //null: not my turn, or no such swap
 }

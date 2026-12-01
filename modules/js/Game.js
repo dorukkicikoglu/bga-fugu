@@ -98,12 +98,14 @@ class PlayerTurn {
         this.bga = bga;
         this.badHalfWarningBox = null;
         this.maxIndicatorTooltipAdded = false;
+        this.swapScores = {}; //my score after each possible swap, from the server (active player only)
     }
     /**
      * This method is called each time we are entering the game state. You can use this method to perform some user interface changes at this moment.
      */
     onEnteringState(args, isCurrentPlayerActive) {
         this.game.centerHandler.updatePlaceability(args.centerCardsPlaceability);
+        this.swapScores = args?._private?.swapScores ?? {};
         if (isCurrentPlayerActive) {
             //reserve a slot for the pass button inside the title itself; setTitle's args are substituted as raw HTML
             //(same mechanism used for ${you}/${actplayer}), so an empty span placeholder can be targeted right after
@@ -133,6 +135,8 @@ class PlayerTurn {
         this.game.swapLineHandler.hide();
         this.clearBadHalfWarning();
         this.removeMaxIndicator();
+        this.swapScores = {};
+        this.game.clearScorePreview(this.game.getMyPlayerID());
     }
     /**
      * This method is called each time the current player becomes active or inactive in a MULTIPLE_ACTIVE_PLAYER state. You can use this method to perform some user interface changes at this moment.
@@ -143,6 +147,7 @@ class PlayerTurn {
     }
     passClicked() {
         this.game.swapLineHandler.hide();
+        this.game.clearScorePreview(this.game.getMyPlayerID()); //passing changes nothing, so the swap's preview would mislead
         const confirmationPromise = this.bga.dialogs.confirmation(_("Pass and END YOUR GAME?"));
         const confirmButton = document.getElementById('confirmation-button-yes');
         if (confirmButton) {
@@ -156,6 +161,7 @@ class PlayerTurn {
             }
             else {
                 this.game.swapLineHandler.refresh(); //pass was cancelled, so the cards are still selected
+                this.game.centerHandler.refreshScorePreview();
             }
         });
     }
@@ -177,6 +183,7 @@ class PlayerTurn {
     }
     //performAction gives undefined if checkAction prevented the call, and rejects if the server refused it. either way
     //the cards are still selected, so the line that was hidden on click has to come back
+    //the score preview stays as it is (nothing touches it on click either): the same cards are still selected
     restoreSwapLineIfActionFails(actionRequest) {
         if (!actionRequest) {
             this.game.swapLineHandler.refresh();
@@ -259,6 +266,7 @@ class PlayerTurn {
     }
     getSwapButton() { return this.swapButton; }
     ;
+    getSwapScore(centerCardID, handCardLocation) { return this.swapScores[centerCardID]?.[handCardLocation] ?? null; } //null: not my turn, or no such swap
 }
 PlayerTurn.BAD_HALF_LOADING_BAR_MS = 5000;
 PlayerTurn.MAX_INDICATOR_ID = 'status-max';
@@ -292,6 +300,7 @@ class HandHandler {
                         <div class="my-hand-title-text">${handTitleText}</div>
                     </span>
                 </div>
+                <span class="reef-score-pill" id="reef-score-pill-${this.owner.getPlayerID()}"><span class="reef-score-star" aria-hidden="true">★</span><span class="reef-score-value"></span><span class="reef-score-preview-part"></span></span>
                 <div class="cards-container"></div>
             `;
             this.fillAvatar(this.handContainer.querySelector('.reef-player-avatar'));
@@ -621,6 +630,7 @@ class HandHandler {
         this.refreshContractedShift(); //spacing was first computed before the hand knew it was mine
     }
     getHandContainer() { return this.handContainer; }
+    getScorePill() { return this.handContainer.querySelector('.reef-score-pill'); } //filled by PlayerHandler.refreshScorePill
 }
 HandHandler.MOBILE_HAND_SPAN_PERCENT = 99; //cards should span 98%-100% of the container's width
 HandHandler.FACEDOWN_TO_FACEUP_OVERLAP_RATIO = 1.8; //facedown cards can overlap more since they don't need to stay readable
@@ -640,6 +650,9 @@ class PlayerHandler {
         this.playerHandData = playerHandData;
         this.player_game_ended = player_game_ended;
         this.scoringData = scoringData;
+        this.scorePreview = null; //setScorePreview: shown on the score pill until cleared or a real score comes in
+        this.scorePillAnimationID = 0; //bumped by every pill change, so the pending step of an interrupted animation does nothing
+        this.scorePillTarget = null; //the content last asked for (setScorePillContent): the DOM lags behind it while a step is pending
         this.overallPlayerBoard = this.game.bga.playerPanels.getElement(this.playerID).closest('.player-board');
         const star = this.overallPlayerBoard.querySelector('.fa-star');
         if (star) {
@@ -658,6 +671,8 @@ class PlayerHandler {
         this.createCoralCounterContainer();
         this.displayCoralIcons();
         this.hand = new HandHandler(this.game, this, this.playerHandData);
+        this.scorePill = this.hand.getScorePill();
+        this.refreshScorePill();
         this.setGameEnded(this.player_game_ended, false);
     }
     setGameEnded(gameEnded, skipDarkening) {
@@ -671,10 +686,104 @@ class PlayerHandler {
     updateScoring(updatedScoring) {
         this.scoringData = updatedScoring;
         this.scoreCounter.toValue(this.scoringData.totalScore);
+        this.scorePreview = null; //a real score replaces any preview
+        this.refreshScorePill();
         if (this.anchorTextDiv)
             this.anchorTextDiv.innerText = this.scoringData.anchorCount.toString();
         this.displayCoralIcons();
     }
+    //[BGA] the Reef's score pill shows scoringData.totalScore, the board counter's value, so there is one source of
+    //truth. A preview only covers it: the real score and the previewed one, "-13 → -12", on a hollow pill (.score-preview in
+    //Game.scss), until cleared or until updateScoring brings the real one
+    setScorePreview(previewScore) {
+        this.scorePreview = previewScore;
+        this.refreshScorePill();
+    }
+    clearScorePreview() {
+        if (this.scorePreview === null)
+            return;
+        this.scorePreview = null;
+        this.refreshScorePill();
+    }
+    refreshScorePill() {
+        this.setScorePillContent(String(this.scoringData.totalScore), this.scorePreview === null ? null : `→ ${this.scorePreview}`);
+    }
+    //the score pill's only way to change content. Switching between the real score and a preview, or between two previews,
+    //animates its width: anchored by its right edge, it grows and shrinks to the left (overflow hidden). The preview part never
+    //shows clipped: it fades out before the pill shrinks (or grows for a longer preview) and fades in once the pill has grown.
+    //A change during an animation starts from the pill's current width. A real score changing with no preview change, reduced
+    //motion and BGA skipping animations (replays, fast-forward) get the final state at once
+    setScorePillContent(valueText, previewText) {
+        const target = valueText + '|' + (previewText ?? '');
+        if (target === this.scorePillTarget)
+            return; //asked again for the same content: leave a running animation alone
+        this.scorePillTarget = target;
+        const valueSpan = this.scorePill.querySelector('.reef-score-value');
+        const previewPart = this.scorePill.querySelector('.reef-score-preview-part');
+        const previewChanges = previewPart.textContent !== (previewText ?? ''); //against what shows: back to it mid-fade-out, it just fades in again
+        const animationID = ++this.scorePillAnimationID;
+        this.scorePill.classList.toggle('score-preview', previewText !== null); //colors fade in CSS; the border and padding swap keeps the size
+        if (!previewChanges || !this.isScorePillAnimated()) {
+            valueSpan.textContent = valueText;
+            previewPart.textContent = previewText ?? '';
+            previewPart.classList.toggle(PlayerHandler.SCORE_PILL_PART_SHOWN_CLASS, previewText !== null);
+            this.scorePill.style.width = '';
+            return;
+        }
+        const partVisible = parseFloat(getComputedStyle(previewPart).opacity) > 0;
+        const mustFadeOutFirst = partVisible && (previewText === null || this.measureScorePillWidth(valueText, previewText) > parseFloat(getComputedStyle(this.scorePill).width));
+        if (!mustFadeOutFirst) {
+            this.resizeScorePill(animationID, valueText, previewText);
+            return;
+        }
+        previewPart.classList.remove(PlayerHandler.SCORE_PILL_PART_SHOWN_CLASS);
+        setTimeout(() => {
+            if (animationID === this.scorePillAnimationID)
+                this.resizeScorePill(animationID, valueText, previewText);
+        }, this.getScorePillDurationMs('--score-pill-fade-duration') + PlayerHandler.SCORE_PILL_SETTLE_MARGIN_MS);
+    }
+    //the width transition itself: the current width (mid-animation too) set explicitly, the new content measured at auto,
+    //then the new width set, which the CSS transition animates: over the expand duration when growing, the shorter collapse
+    //one when shrinking (--score-pill-width-duration, which the width transition reads). Back to auto once it has ended, then
+    //the preview part fades in
+    resizeScorePill(animationID, valueText, previewText) {
+        const previewPart = this.scorePill.querySelector('.reef-score-preview-part');
+        const fromWidth = getComputedStyle(this.scorePill).width;
+        this.scorePill.querySelector('.reef-score-value').textContent = valueText;
+        previewPart.textContent = previewText ?? '';
+        this.scorePill.style.width = ''; //auto cancels a running width transition (auto doesn't interpolate), so the read below is the new content's width
+        const toWidth = getComputedStyle(this.scorePill).width;
+        const durationProperty = parseFloat(toWidth) < parseFloat(fromWidth) ? '--score-pill-collapse-duration' : '--score-pill-resize-duration';
+        const durationMs = this.getScorePillDurationMs(durationProperty);
+        this.scorePill.style.setProperty('--score-pill-width-duration', durationMs + 'ms');
+        this.scorePill.style.width = fromWidth;
+        void this.scorePill.offsetWidth; //commit the start width (and duration), so the end width below transitions from it
+        this.scorePill.style.width = toWidth;
+        setTimeout(() => {
+            if (animationID !== this.scorePillAnimationID)
+                return;
+            this.scorePill.style.width = '';
+            previewPart.classList.toggle(PlayerHandler.SCORE_PILL_PART_SHOWN_CLASS, previewText !== null);
+        }, durationMs + PlayerHandler.SCORE_PILL_SETTLE_MARGIN_MS);
+    }
+    //the pill's width at auto for some content, on a hidden copy, so the pill itself (and a running transition) is untouched
+    measureScorePillWidth(valueText, previewText) {
+        const copy = this.scorePill.cloneNode(true);
+        copy.removeAttribute('id');
+        copy.style.cssText = 'width: auto; visibility: hidden; transition: none;';
+        copy.querySelector('.reef-score-value').textContent = valueText;
+        copy.querySelector('.reef-score-preview-part').textContent = previewText ?? '';
+        this.scorePill.parentElement.appendChild(copy);
+        const width = parseFloat(getComputedStyle(copy).width);
+        copy.remove();
+        return width;
+    }
+    //the durations live in Game.scss ($score-pill-resize-duration, $score-pill-collapse-duration, $score-pill-fade-duration), handed to the pill as custom properties
+    getScorePillDurationMs(propertyName) {
+        const value = getComputedStyle(this.scorePill).getPropertyValue(propertyName).trim();
+        return parseFloat(value) * (value.endsWith('ms') ? 1 : 1000) || 0;
+    }
+    isScorePillAnimated() { return this.game.bga.gameui.bgaAnimationsActive() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
     createCoralCounterContainer() {
         this.CoralCounterContainer = document.createElement('div');
         this.CoralCounterContainer.classList.add('coral-counter-container');
@@ -707,6 +816,8 @@ class PlayerHandler {
     getHand() { return this.hand; }
     getAnchorCount() { return this.scoringData.anchorCount; }
 }
+PlayerHandler.SCORE_PILL_PART_SHOWN_CLASS = 'reef-score-preview-part-shown'; //the preview part ("→ -12") faded in (Game.scss)
+PlayerHandler.SCORE_PILL_SETTLE_MARGIN_MS = 50; //each step waits on a timer a little longer than its CSS transition, since an interrupted transition never fires transitionend
 
 class CenterHandler {
     constructor(game, centerCardsData) {
@@ -791,12 +902,14 @@ class CenterHandler {
         swapButton.style.display = null;
         this.game.playerTurn.setMaxIndicatorSwapButtonVisible(true);
         this.game.playerTurn.updateBadHalfWarning(cardRank, handCardLocation, lastClickedCardDiv);
+        this.refreshScorePreview();
     }
     cardsUnselected() {
         this.game.swapLineHandler.hide();
         this.game.playerTurn.getSwapButton().style.display = 'none';
         this.game.playerTurn.setMaxIndicatorSwapButtonVisible(false);
         this.game.playerTurn.clearBadHalfWarning();
+        this.refreshScorePreview();
         //deselecting one side can still leave the other side selected (eg. re-clicking an already-selected center
         //card only clears that side's class, see centerCardClicked/handCardClicked), so re-derive from the DOM
         //rather than assuming "nothing selected"
@@ -923,6 +1036,19 @@ class CenterHandler {
     updatePlaceability(centerCardsPlaceability) {
         this.lastKnownPlaceability = centerCardsPlaceability;
         this.centerContainer.querySelectorAll('.center-card-container').forEach((container) => this.refreshIcon(container));
+    }
+    //[BGA] while both cards are selected, my score pill previews my score after that swap (computed by the server, PlayerTurn
+    //args); otherwise no preview. Derived from the DOM selection like the rest of the swap UI
+    refreshScorePreview() {
+        if (!this.game.myself)
+            return;
+        const selectedCenterCard = this.centerContainer.querySelector('.selected-center-card');
+        const selectedHandCard = this.game.myself.getHand().getHandContainer().querySelector('.selected-hand-card');
+        const swapScore = (selectedCenterCard && selectedHandCard) ? this.game.playerTurn.getSwapScore(Number(selectedCenterCard.getAttribute('data-card-id')), Number(selectedHandCard.getAttribute('data-location-in-hand'))) : null;
+        if (swapScore === null)
+            this.game.clearScorePreview(this.game.getMyPlayerID());
+        else
+            this.game.setScorePreview(this.game.getMyPlayerID(), swapScore);
     }
     getCenterContainer() { return this.centerContainer; }
 }
@@ -2257,6 +2383,8 @@ class Game {
     getDeckLength() { return this.gamedatas.deckLength; }
     getCardAnimationLayer() { return document.getElementById('card-animation-layer'); }
     getMyPlayerID() { return this.myPlayerID; }
+    setScorePreview(playerID, newScore) { this.players[playerID]?.setScorePreview(newScore); } //PlayerHandler.setScorePreview
+    clearScorePreview(playerID) { this.players[playerID]?.clearScorePreview(); }
     ///////////////////////////////////////////////////
     //// Reaction to cometD notifications
     /*
@@ -2282,12 +2410,15 @@ class Game {
     async notif_cardsSwapped(args) {
         const swapData = args.swapData;
         const swappingPlayer = this.players[swapData.player_id];
+        //the new score before the cards move, so the score pill changes (a preview shrinking back, or an opponent's new
+        //score) while they move rather than once they have landed. The board counter, anchor count and coral counters
+        //go with it, as updateScoring is the one way in
+        swappingPlayer.updateScoring(args.updatedScore);
         await swappingPlayer.getHand().animateCardSwap(swapData.handCardLocation, swapData.cardInCenter, swapData.cardInHand, swapData.newStateInHand);
         swappingPlayer.getHand().updateMobileCardSpacing();
         if (swapData.newStateInHand === 'anchor')
             this.anchorCardsDisplayHandler.insertCardIcon(swapData.cardInCenter);
         this.tooltipHandler.addTooltipToCards();
-        swappingPlayer.updateScoring(args.updatedScore);
         if (args.player_game_ended)
             swappingPlayer.setGameEnded(true, args.everyone_ended); //dont darken player controls if all players have ended the game
     }
@@ -2299,6 +2430,10 @@ class Game {
     async notif_displayEndGameScoring(args) {
         console.log('notif_displayEndGameScoring', args);
         this.updateStatusText(_('Reef scores coming up!'));
+        //NextPlayer re-scores everyone at the end through playerScore->set, whose framework notif updates BGA's counter
+        //but not updateScoring: these are the same scores, so the boards and score pills stay in step with it
+        for (let player_id in args.endGameScoring.player_scores)
+            this.players[player_id]?.updateScoring(args.endGameScoring.player_scores[player_id]);
         await this.endGameScoringHandler.displayEndGameScore(args.endGameScoring);
     }
 }

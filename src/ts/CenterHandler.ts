@@ -106,6 +106,7 @@ export class CenterHandler{
         this.game.playerTurn.setMaxIndicatorSwapButtonVisible(true);
 
         this.game.playerTurn.updateBadHalfWarning(cardRank, handCardLocation, lastClickedCardDiv);
+        this.refreshScorePreview();
     }
 
     public cardsUnselected(){
@@ -113,6 +114,7 @@ export class CenterHandler{
         this.game.playerTurn.getSwapButton().style.display = 'none';
         this.game.playerTurn.setMaxIndicatorSwapButtonVisible(false);
         this.game.playerTurn.clearBadHalfWarning();
+        this.refreshScorePreview();
 
         //deselecting one side can still leave the other side selected (eg. re-clicking an already-selected center
         //card only clears that side's class, see centerCardClicked/handCardClicked), so re-derive from the DOM
@@ -274,6 +276,22 @@ export class CenterHandler{
     public updatePlaceability(centerCardsPlaceability: { [card_id: number]: boolean }): void{
         this.lastKnownPlaceability = centerCardsPlaceability;
         this.centerContainer.querySelectorAll('.center-card-container').forEach((container: HTMLDivElement) => this.refreshIcon(container));
+    }
+
+    //[BGA] while both cards are selected, my score pill previews my score after that swap (computed by the server, PlayerTurn
+    //args); otherwise no preview. Derived from the DOM selection like the rest of the swap UI
+    public refreshScorePreview(): void{
+        if(!this.game.myself)
+            return;
+
+        const selectedCenterCard = this.centerContainer.querySelector('.selected-center-card') as HTMLDivElement;
+        const selectedHandCard = this.game.myself.getHand().getHandContainer().querySelector('.selected-hand-card') as HTMLDivElement;
+        const swapScore = (selectedCenterCard && selectedHandCard) ? this.game.playerTurn.getSwapScore(Number(selectedCenterCard.getAttribute('data-card-id')), Number(selectedHandCard.getAttribute('data-location-in-hand'))) : null;
+
+        if(swapScore === null)
+            this.game.clearScorePreview(this.game.getMyPlayerID());
+        else
+            this.game.setScorePreview(this.game.getMyPlayerID(), swapScore);
     }
 
     public getCenterContainer(): HTMLDivElement{ return this.centerContainer; }

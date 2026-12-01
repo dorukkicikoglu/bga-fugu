@@ -297,6 +297,8 @@ export class Game {
     public getDeckLength(): number{ return this.gamedatas.deckLength; }
     public getCardAnimationLayer(): HTMLDivElement{ return document.getElementById('card-animation-layer') as HTMLDivElement; }
     public getMyPlayerID(): number{ return this.myPlayerID; }
+    public setScorePreview(playerID: number, newScore: number): void{ this.players[playerID]?.setScorePreview(newScore); } //PlayerHandler.setScorePreview
+    public clearScorePreview(playerID: number): void{ this.players[playerID]?.clearScorePreview(); }
     ///////////////////////////////////////////////////
     //// Reaction to cometD notifications
 
@@ -327,6 +329,11 @@ export class Game {
         const swapData: CardSwapData = args.swapData;
         const swappingPlayer: PlayerHandler = this.players[swapData.player_id];
 
+        //the new score before the cards move, so the score pill changes (a preview shrinking back, or an opponent's new
+        //score) while they move rather than once they have landed. The board counter, anchor count and coral counters
+        //go with it, as updateScoring is the one way in
+        swappingPlayer.updateScoring(args.updatedScore);
+
         await swappingPlayer.getHand().animateCardSwap(swapData.handCardLocation, swapData.cardInCenter, swapData.cardInHand, swapData.newStateInHand);
         swappingPlayer.getHand().updateMobileCardSpacing();
 
@@ -334,7 +341,6 @@ export class Game {
             this.anchorCardsDisplayHandler.insertCardIcon(swapData.cardInCenter);
 
         this.tooltipHandler.addTooltipToCards();
-        swappingPlayer.updateScoring(args.updatedScore);
 
         if(args.player_game_ended)
             swappingPlayer.setGameEnded(true, args.everyone_ended); //dont darken player controls if all players have ended the game
@@ -351,6 +357,12 @@ export class Game {
         console.log('notif_displayEndGameScoring', args);
 
         this.updateStatusText(_('Reef scores coming up!'));
+
+        //NextPlayer re-scores everyone at the end through playerScore->set, whose framework notif updates BGA's counter
+        //but not updateScoring: these are the same scores, so the boards and score pills stay in step with it
+        for(let player_id in args.endGameScoring.player_scores)
+            this.players[player_id]?.updateScoring(args.endGameScoring.player_scores[player_id]);
+
         await this.endGameScoringHandler.displayEndGameScore(args.endGameScoring);
     }
 }

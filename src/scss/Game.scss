@@ -1,5 +1,18 @@
 @use "sass:math";
 
+$score-pill-fade-duration: 0.2s; //the score pill's colors fading into and out of a preview, and its preview part ("→ -12") fading in and out
+$score-pill-resize-duration: 0.25s; //the score pill's width growing (expanding into a preview; ease-out; PlayerHandler.setScorePillContent times its steps from these durations)
+$score-pill-collapse-duration: 0.125s; //...and shrinking, faster (out of a preview, or to a shorter one), so a confirmed swap's pill settles while the cards still move
+$score-pill-arrow-gap: 0.2em; //between the real score and the preview part, about a space
+$score-pill-inset-right: 27px; //the score pill's distance from the Reef's right edge, mirroring the title's left: 27px
+$score-pill-border-width: 1px; //the score pill's solid border, showing a real score
+$score-pill-padding-top: 3px;
+$score-pill-padding-x: 7px;
+$score-pill-padding-bottom: 2px;
+$score-pill-preview-border-width: 2px; //the dashed border of a previewed score: the extra width comes out of the padding, so the pill keeps its height
+$score-pill-preview-fill: #ffffff; //a previewed score's hollow pill: a light fill, the text and dashed border in the owner's color
+$score-pill-dark-text: #1d1d1d; //the pill's text on light owner colors (HandHandler.isLightColor), solid or hollow
+
 :root{
 	--player-color: #000000;
     //card glows (see the *-glow-pulse keyframes) and the swap line both read these, so they stay in sync
@@ -89,6 +102,30 @@ body{ background: #221e52; }
                 .reef-player-avatar{ display: none; }
             }
         }
+        //[BGA] the score pill (PlayerHandler.refreshScorePill): the total score in the owner's color, docked on the Reef's top
+        //border at the right end, centred on it like the title (translateY(-50%)), so it takes no layout space and moves no card.
+        //No z-index, like the title: it stays out of the cards' stacking. line-height 1 keeps the star's taller fallback-font
+        //metrics from growing it. Anchored by its right edge, so a longer text (a preview's "-13 → -12") grows it to the left;
+        //PlayerHandler.setScorePillContent animates that width (overflow hidden while it is narrower than its content)
+        .reef-score-pill{ position: absolute; top: 0px; right: $score-pill-inset-right; transform: translateY(-50%); display: flex; align-items: center; gap: 2px; white-space: nowrap; overflow: hidden; font-family: "Roboto", sans-serif; color: #ffffff; font-size: 22px; line-height: 1; text-shadow: none; background-color: var(--hand-owner-color); border: $score-pill-border-width solid color-mix(in srgb, var(--hand-owner-color) 75%, #000000); border-radius: 999px; padding: $score-pill-padding-top $score-pill-padding-x $score-pill-padding-bottom $score-pill-padding-x; transition: background-color $score-pill-fade-duration ease, border-color $score-pill-fade-duration ease, color $score-pill-fade-duration ease, width var(--score-pill-width-duration, #{$score-pill-resize-duration}) ease-out; @include non-selectable();
+            --score-pill-fade-duration: #{$score-pill-fade-duration}; --score-pill-resize-duration: #{$score-pill-resize-duration}; --score-pill-collapse-duration: #{$score-pill-collapse-duration}; //read by PlayerHandler for its step timers
+            .reef-score-star{ font-size: 0.55em; } //about the height of the number's lowercase letters
+            //"→ -12": out of the layout while empty, so the real score alone sizes the pill
+            .reef-score-preview-part{ margin-left: $score-pill-arrow-gap; opacity: 0; transition: opacity $score-pill-fade-duration ease-out;
+                &:empty{ display: none; }
+                &.reef-score-preview-part-shown{ opacity: 1; }
+            }
+            @media (prefers-reduced-motion: reduce){ transition: none; .reef-score-preview-part{ transition: none; } }
+            //[BGA] a previewed score (the swap's result, PlayerHandler.refreshScorePill: "★ -13 → -12"): hollow, a light fill with the
+            //text and a dashed border in the owner's color (dark text on light colors, below). The fill stops inside the border
+            //(padding-box), so the page shows between the dashes, light colors too. No tilt: a tilted reef means the player has passed
+            &.score-preview{ $extra: $score-pill-preview-border-width - $score-pill-border-width; color: var(--hand-owner-color); background-color: $score-pill-preview-fill; border: $score-pill-preview-border-width dashed var(--hand-owner-color); background-clip: padding-box;
+                padding: ($score-pill-padding-top - $extra) ($score-pill-padding-x - $extra) ($score-pill-padding-bottom - $extra) ($score-pill-padding-x - $extra);
+            }
+        }
+        //white, yellow, orange, teal, lime (HandHandler.isLightColor): dark star and number on the pill, solid or hollow (after
+        //.score-preview, at the same specificity, so it wins there too)
+        &[data-light-owner-color="true"] .reef-score-pill{ color: $score-pill-dark-text; }
 
         .cards-container .a-card{
             display: inline-block; vertical-align: top; --horz-margin: calc(var(--my-card-width) * -0.13); margin-left: var(--horz-margin); margin-right: var(--horz-margin); transition: margin-top 0.3s ease;

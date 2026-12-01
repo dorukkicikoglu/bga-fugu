@@ -48,7 +48,46 @@ class PlayerTurn extends GameState
             'possibleHandLocations' => $handLocationsDB,
             'possibleCenterCardIDs' => $possibleCenterCardIDs,
             'centerCardsPlaceability' => $centerCardsPlaceability,
+            //[BGA] the score pill's preview, for the active player only (the framework sends a _private entry to its player alone)
+            '_private' => [
+                $activePlayerId => ['swapScores' => $this->getSwapScores((int) $activePlayerId)],
+            ],
         ];
+    }
+
+    /**
+     * [BGA] The active player's total score after each possible swap: center card id => reef slot => total score.
+     * Each swap is applied to an in-memory copy of the reef (the center card in the slot, as a number card or an anchor by
+     * the same rule as actSwapCards) and scored by Game::getReefScore. Nothing is written to the DB.
+     *
+     * Hidden information: the result only depends on what the player already sees. The outgoing face-down card leaves the
+     * reef, the other face-down cards are never read for their suit (getReefScore) or rank (getPlacementState), and the
+     * solo penalty only counts them.
+     */
+    private function getSwapScores(int $activePlayerId): array{
+        $reefCards = $this->game->getObjectListFromDB("SELECT `location_in_hand`, `state_in_hand`, `suit`, `rank` FROM `cards` WHERE `card_location` = 'player' AND `card_location_arg` = $activePlayerId ORDER BY `location_in_hand` ASC");
+        $centerCards = $this->game->getObjectListFromDB("SELECT `card_id`, `suit`, `rank` FROM `cards` WHERE `card_location` = 'center'");
+
+        $swapScores = [];
+        foreach ($centerCards as $centerCard) {
+            $cardId = (int) $centerCard['card_id'];
+            $cardRank = (int) $centerCard['rank'];
+            foreach ($reefCards as $index => $reefCard) {
+                if ($reefCard['state_in_hand'] !== 'facedown')
+                    continue;
+
+                $location = (int) $reefCard['location_in_hand'];
+                $simulatedReef = $reefCards;
+                $simulatedReef[$index] = [
+                    'location_in_hand' => $location,
+                    'state_in_hand' => $this->getPlacementState($reefCards, $cardRank, $location),
+                    'suit' => $centerCard['suit'],
+                    'rank' => $cardRank,
+                ];
+                $swapScores[$cardId][$location] = $this->game->getReefScore($simulatedReef)['totalScore'];
+            }
+        }
+        return $swapScores;
     }
 
     /**
@@ -160,6 +199,16 @@ class PlayerTurn extends GameState
 
     private function placeCardAsNumberOrAnchor(int $activePlayerId, int $cardRank, int $cardLocation): string{
         $numberCards = $this->game->getObjectListFromDB("SELECT * FROM `cards` WHERE `card_location` = 'player' AND `card_location_arg` = $activePlayerId AND `state_in_hand` = 'number'");
+        return $this->getPlacementState($numberCards, $cardRank, $cardLocation);
+    }
+
+    /**
+     * 'number' or 'anchor' for a card of $cardRank placed at $cardLocation, from reef rows (`location_in_hand`,
+     * `state_in_hand`, `rank`). Only 'number' rows count; the others (anchors, face-down cards) are skipped. Reads nothing
+     * from the DB, so it also places a card in a simulated reef (getSwapScores).
+     */
+    private function getPlacementState(array $reefCards, int $cardRank, int $cardLocation): string{
+        $numberCards = array_filter($reefCards, fn(array $card): bool => $card['state_in_hand'] === 'number');
 
         $lowerCard = null;
         $higherCard = null;

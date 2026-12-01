@@ -343,6 +343,16 @@ class Game extends \Bga\GameFramework\Table
              WHERE `card_location` = 'player' AND `card_location_arg` = $playerID
              ORDER BY `location_in_hand` ASC"
         );
+        return $this->getReefScore($row);
+    }
+
+    /**
+     * The score breakdown of a reef given as rows in play order (`location_in_hand` ASC), each with at least `suit` and
+     * `state_in_hand`. Reads nothing from the DB, so it also scores a simulated reef (PlayerTurn's swap score previews).
+     * A face-down card's `suit` is never read.
+     */
+    public function getReefScore(array $row): array
+    {
         $rowSize = count($row);
 
         // A card counts for its suit once it's played, as a "number" card or on its anchor

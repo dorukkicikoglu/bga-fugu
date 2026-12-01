@@ -99,6 +99,9 @@ interface EndGameScoreData {
 interface PlayerTurnArgs {
     playableCardsIds: number[];
     centerCardsPlaceability: { [card_id: number]: boolean };
+    _private?: { //the active player only
+        swapScores: { [card_id: number]: { [location_in_hand: number]: number } }; //my total score after each possible swap (the score pill's preview)
+    };
 }
    
 /*

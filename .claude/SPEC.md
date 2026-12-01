@@ -92,6 +92,8 @@ Scored live after every swap (`Game::getPlayerScore`) and shown on player boards
 - **Max indicator**: after the Pass button, "max: [card N] (i)", with the tooltip "Cards in a solo game / an N-player game are numbered from 1 to N". Hidden while the Swap button shows.
 - **Swap line**: a marching dashed line between the two selected cards, gold for a number placement, blue for an anchor.
 - **Anchored cards panel** (preference, not in solo): every anchor on the table as a small card icon, sorted by number. Its "Hide" link turns the preference off, scrolls to the top and points a modal box at BGA's menu wheel ("You can display Anchored Cards again from this menu", with Undo).
+- **Score pill**: each reef shows the owner's total score ("★ N") on a pill in their color, on the reef's top border at the right end, level with the title. Same number as the player board, for players, spectators and replays.
+- **Score preview**: during my turn, with both swap cards selected, my pill shows my current score and the score I would have after that swap ("★ -13 → -12") on a hollow pill: white fill, text and dashed border in my color. The server works out every possible swap's result (the client has no scoring); only the active player receives them. Deselecting, Pass or the end of my turn brings back the real score; a refused swap leaves the preview as it was. A confirmed swap replaces it with the real new score as the cards start moving, like every player's pill on a swap. Pass changes nothing, so it has no preview.
 - **Player boards**: anchor count after the score star, coral counters (pink, green, yellow). A player whose game has ended gets a sand-coloured board and a tilted, slightly faded reef with a stop sign by the name, while the game goes on.
 - **Status bar**: "You must swap 2 cards or [Pass]" (mobile: "You must swap or [Pass]"); others see "<name> must play a card or pass".
 
@@ -110,10 +112,11 @@ No game options are active.
 - Facedown cards are hidden from everyone, their owner included. `getCardsOnTable()` sends them with `card_id`, `suit` and `rank` set to null, only `location_in_hand` and `state_in_hand`.
 - Since `card_id` equals the number, never send the id of a facedown card.
 - Centre cards, number cards and anchors are public.
+- The swap score previews reveal nothing hidden: a resulting score depends only on the player's face-up cards, which slots are face down, and the centre card. The outgoing face-down card leaves the reef, and scoring never reads a face-down card's type or number (`getReefScore` gates every `suit` read on the card being face up; placement only reads `number` cards).
 
 ## BGA states
 
-- `PlayerTurn` (10, active player): `actSwapCards(centerCardID, handCardLocation)`, `actPass`. Args: `possibleHandLocations`, `possibleCenterCardIDs`, `centerCardsPlaceability`. Zombie: passes.
+- `PlayerTurn` (10, active player): `actSwapCards(centerCardID, handCardLocation)`, `actPass`. Args: `possibleHandLocations`, `possibleCenterCardIDs`, `centerCardsPlaceability`, and `_private` for the active player only: `swapScores` (centre card id → reef slot → total score after that swap). Zombie: passes.
 - `NextPlayer` (90, game, `updateGameProgression`): next player still in, or end-game scoring, stats and the `displayEndGameScoring` notification → `EndScore`.
 - `EndScore` (98, game) → 99 (`gameEnd`).
 
