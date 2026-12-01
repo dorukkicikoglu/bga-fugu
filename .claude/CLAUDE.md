@@ -11,6 +11,7 @@ Fugu is the reference project for my later BGA games: Riviera (`../riviera`) was
 
 - Only BGA's servers run the game, so nothing can be tested locally. I deploy to BGA Studio and test there myself; I'll paste errors back. Don't invent framework APIs: check `bga-framework.d.ts` and `_ide_helper.php`.
 - Files upload to Studio over SFTP via the VS Code SFTP extension (`.vscode/sftp.json`, gitignored): `uploadOnSave` plus a watcher with `autoUpload` (`autoDelete` is off, so a deleted or renamed file stays on Studio until removed there). Saving a file may push it live at once. `.claude/` uploads too, which is fine. Uploads can fail silently: after a server error, check the server copy matches before blaming the code.
+- `reference/` (project root) is local-only: gitignored and in the SFTP `ignore` list, so nothing in it reaches git or Studio.
 - `php -l` only checks syntax; it can't catch framework-level errors (method signatures against `\Bga\GameFramework\Table`, etc.).
 - `dbmodel.sql` changes need a new table.
 
