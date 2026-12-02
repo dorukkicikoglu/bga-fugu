@@ -39,7 +39,7 @@ export class HandHandler{
                         <div class="my-hand-title-text">${handTitleText}</div>
                     </span>
                 </div>
-                <span class="reef-score-pill" id="reef-score-pill-${this.owner.getPlayerID()}"><span class="reef-score-star" aria-hidden="true">★</span><span class="reef-score-value"></span><span class="reef-score-preview-part"></span></span>
+                <span class="reef-score-pill" id="reef-score-pill-${this.owner.getPlayerID()}"><span class="reef-score-star" aria-hidden="true">★</span><span class="reef-score-value"></span><span class="reef-score-preview-part"><span class="reef-score-arrow"></span><span class="reef-score-preview-value"></span></span></span>
                 <div class="cards-container"></div>
             `;
             this.fillAvatar(this.handContainer.querySelector('.reef-player-avatar') as HTMLSpanElement);

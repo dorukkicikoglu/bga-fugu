@@ -533,7 +533,6 @@ body {
   transform: translateY(-50%);
   display: flex;
   align-items: center;
-  gap: 2px;
   white-space: nowrap;
   overflow: hidden;
   font-family: "Roboto", sans-serif;
@@ -545,7 +544,7 @@ body {
   border: 1px solid color-mix(in srgb, var(--hand-owner-color) 75%, #000000);
   border-radius: 999px;
   padding: 3px 7px 2px 7px;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, width var(--score-pill-width-duration, 0.25s) ease-out;
+  transition: background-color var(--score-pill-color-duration, 0.2s) var(--score-pill-color-easing, ease), border-color var(--score-pill-color-duration, 0.2s) var(--score-pill-color-easing, ease), color var(--score-pill-color-duration, 0.2s) var(--score-pill-color-easing, ease), width var(--score-pill-width-duration, 0.25s) ease-out;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   -khtml-user-select: none;
@@ -558,17 +557,22 @@ body {
 }
 #player-hands-container .a-hand-container .reef-score-pill .reef-score-star {
   font-size: 0.55em;
+  margin-right: 2px;
 }
 #player-hands-container .a-hand-container .reef-score-pill .reef-score-preview-part {
-  margin-left: 0.2em;
+  display: flex;
+  align-items: center;
   opacity: 0;
   transition: opacity 0.2s ease-out;
 }
-#player-hands-container .a-hand-container .reef-score-pill .reef-score-preview-part:empty {
-  display: none;
-}
 #player-hands-container .a-hand-container .reef-score-pill .reef-score-preview-part.reef-score-preview-part-shown {
   opacity: 1;
+}
+#player-hands-container .a-hand-container .reef-score-pill .reef-score-preview-part .reef-score-arrow {
+  margin: 0 0.28em;
+}
+#player-hands-container .a-hand-container .reef-score-pill .reef-score-preview-part .reef-score-arrow:empty, #player-hands-container .a-hand-container .reef-score-pill .reef-score-preview-part .reef-score-preview-value:empty {
+  display: none;
 }
 @media (prefers-reduced-motion: reduce) {
   #player-hands-container .a-hand-container .reef-score-pill {
