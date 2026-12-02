@@ -1966,6 +1966,10 @@ class PrefHandler {
 PrefHandler.PLAYERS_DISPLAY_AVATAR = 1;
 PrefHandler.PLAYERS_DISPLAY_NAME = 2;
 
+//the FLIP below hands its transition to the icon through this custom property rather than an inline transition, so Game.scss can
+//add the hover transitions next to it (.anchored-card-icon) and drop them under prefers-reduced-motion: an inline transition would beat both
+const ICON_FLIP_TRANSITION_PROPERTY = '--icon-flip-transition';
+const ICON_TOOLTIP_DELAY_MS = 400;
 class CardIconDisplayHandler {
     constructor(game, initialCards) {
         this.game = game;
@@ -1973,6 +1977,8 @@ class CardIconDisplayHandler {
         this.cards = [...initialCards];
     }
     getHideLink() { return null; }
+    setupCardIcon(cardIcon, cardData) { } //listeners on a new icon (eg. click or hover)
+    getCardIconActionTooltip() { return null; } //BGA's "what happens when I click" tooltip on every icon, already translated
     //re-evaluates shouldDisplay() and creates/tears down the container accordingly; subclasses must call
     //this once after their own construction is complete, and again whenever shouldDisplay()'s inputs change (eg. a preference)
     refreshDisplay() {
@@ -1981,6 +1987,7 @@ class CardIconDisplayHandler {
             return;
         this.isDisplaying = shouldDisplayNow;
         if (!shouldDisplayNow) {
+            this.removeCardIconTooltips();
             this.iconsContainer?.remove();
             this.iconsContainer = null;
             return;
@@ -2008,6 +2015,12 @@ class CardIconDisplayHandler {
         for (const cardData of this.cards)
             this.renderCardIcon(cardData);
     }
+    removeCardIconTooltips() {
+        if (!this.iconsContainer || !this.getCardIconActionTooltip())
+            return;
+        for (const icon of Array.from(this.iconsContainer.querySelectorAll(`.${this.getIconClass()}[id]`)))
+            this.game.bga.gameui.removeTooltip(icon.id);
+    }
     updateContainerOpacity() {
         const hasCards = !!this.iconsContainer.querySelector('.a-card');
         this.showCardIconsContainer(hasCards);
@@ -2030,23 +2043,31 @@ class CardIconDisplayHandler {
         cardIcon.style.opacity = '0';
         const dummyCard = this.game.createCardDiv(cardData);
         cardIcon.appendChild(dummyCard);
+        this.setupCardIcon(cardIcon, cardData);
         const nextHigherRankIcon = existingIcons.find(existingIcon => Number(existingIcon.getAttribute('data-rank')) > cardData.rank);
         if (nextHigherRankIcon)
             this.iconsContainer.insertBefore(cardIcon, nextHigherRankIcon);
         else
             this.iconsContainer.appendChild(cardIcon);
         this.updateContainerOpacity();
+        //a card is anchored or discarded once, so its number makes a unique id, which BGA tooltips need
+        const actionTooltip = this.getCardIconActionTooltip();
+        if (actionTooltip) {
+            cardIcon.id = `${iconClass}-${cardData.card_id}`;
+            this.game.bga.gameui.addTooltip(cardIcon.id, '', actionTooltip, ICON_TOOLTIP_DELAY_MS);
+        }
+        //"transform 0s" rather than "none", which the stylesheet's transition lists can't hold next to other entries
         for (const icon of existingIcons) {
             const deltaX = previousLefts.get(icon) - icon.getBoundingClientRect().left;
-            icon.style.transition = 'none';
+            icon.style.setProperty(ICON_FLIP_TRANSITION_PROPERTY, 'transform 0s');
             icon.style.transform = deltaX ? `translateX(${deltaX}px)` : '';
         }
         requestAnimationFrame(() => requestAnimationFrame(() => {
             for (const icon of existingIcons) {
-                icon.style.transition = 'transform 300ms ease';
+                icon.style.setProperty(ICON_FLIP_TRANSITION_PROPERTY, 'transform 300ms ease');
                 icon.style.transform = '';
             }
-            cardIcon.style.transition = 'opacity 300ms ease';
+            cardIcon.style.setProperty(ICON_FLIP_TRANSITION_PROPERTY, 'opacity 300ms ease');
             cardIcon.style.opacity = '1';
         }));
     }
@@ -2073,11 +2094,25 @@ const HIDE_CONFIRMATION_BOX_DURATION_MS = 5000;
 const PRE_SCROLL_DELAY_MS = 300;
 const SCROLL_TO_TOP_DURATION_MS = 400;
 const POST_SCROLL_DELAY_MS = 100;
+//"locate card": a click on an anchored card icon, or hovering it with a mouse, flashes the same card in its reef (the flash itself is
+//.fugu-card-flash in Game.scss)
+const CARD_FLASH_CLASS = 'fugu-card-flash';
+const CARD_FLASH_ANIMATION_PREFIX = 'fugu-card-flash'; //both keyframes (pulsing, and the steady reduced-motion one) start with this
+const LOCATE_SCROLL_MARGIN_PX = 24; //room kept around the card when scrolling to it, so its glow and lift aren't cut at the screen edge
+const LOCATE_SCROLL_STABLE_FRAMES = 6; //the smooth scroll counts as finished once the card hasn't moved for this many frames...
+const LOCATE_SCROLL_MAX_WAIT_MS = 1500; //...or after this long, whichever comes first
+const HOVER_FLASH_INTENT_DELAY_MS = 200; //the pointer must stay on an icon this long before its card flashes, so sweeping across the panel flashes nothing
+const HOVER_FLASH_MEDIA_QUERY = '(hover: hover) and (pointer: fine)'; //a real mouse: touch devices keep click only
 class AnchorCardsDisplayHandler extends CardIconDisplayHandler {
     constructor(game, initialCards) {
         super(game, initialCards);
         this.prefEnabled = false;
         this.hideConfirmationBox = null;
+        this.locateRequestCounter = 0; //a newer request drops a flash still waiting for its scroll
+        this.flashingCard = null; //one flash at a time: a new one stops the previous card's
+        this.flashEndListener = null;
+        this.hoveredIcon = null;
+        this.hoverFlashTimeout = null;
         this.refreshDisplay();
     }
     setPrefEnabled(enabled) {
@@ -2089,6 +2124,117 @@ class AnchorCardsDisplayHandler extends CardIconDisplayHandler {
     getTitleClass() { return 'anchored-cards-title'; }
     getTitleText() { return _('Anchored Cards'); }
     getIconClass() { return 'anchored-card-icon'; }
+    getCardIconActionTooltip() { return _('Locate in reef'); }
+    //click: scroll to the card if needed, then flash it (restarting a flash hover already played). hover, with a mouse only: flash
+    //once per visit after the intent delay, never scrolling, so hovering never moves the page
+    setupCardIcon(cardIcon, cardData) {
+        cardIcon.addEventListener('click', () => {
+            this.cancelHoverFlash(); //a click within the intent delay already flashes: the timer would restart it
+            this.locateCard(cardData.card_id, true);
+        });
+        cardIcon.addEventListener('mouseenter', () => {
+            if (!window.matchMedia(HOVER_FLASH_MEDIA_QUERY).matches)
+                return;
+            this.cancelHoverFlash();
+            this.hoveredIcon = cardIcon;
+            this.hoverFlashTimeout = setTimeout(() => {
+                this.hoverFlashTimeout = null;
+                if (this.hoveredIcon === cardIcon && cardIcon.isConnected)
+                    this.locateCard(cardData.card_id, false);
+            }, HOVER_FLASH_INTENT_DELAY_MS);
+        });
+        cardIcon.addEventListener('mouseleave', () => {
+            if (this.hoveredIcon !== cardIcon)
+                return;
+            this.hoveredIcon = null;
+            this.cancelHoverFlash();
+        });
+    }
+    cancelHoverFlash() {
+        if (this.hoverFlashTimeout)
+            clearTimeout(this.hoverFlashTimeout);
+        this.hoverFlashTimeout = null;
+    }
+    //card_id is the card's number and every number exists once, so the id alone finds the one reef (whoever's it is) holding
+    //this card. the icon's own .a-card and flying clones carry the same id, hence the scoping. purely client side, no server action
+    locateCard(cardID, scrollToCard) {
+        const card = document.querySelector(`#player-hands-container .a-hand-container .cards-container .a-card[data-card-id="${cardID}"]:not(.cloned-card)`);
+        if (!card)
+            return;
+        const requestID = ++this.locateRequestCounter;
+        const topInset = this.getFixedTopInset();
+        if (!scrollToCard || this.isFullyOnScreen(card, topInset)) {
+            this.flashCard(card);
+            return;
+        }
+        //the margin keeps the card clear of BGA's fixed status bar and leaves room for the glow; scrollIntoView reads it
+        card.style.scrollMargin = `${topInset + LOCATE_SCROLL_MARGIN_PX}px ${LOCATE_SCROLL_MARGIN_PX}px ${LOCATE_SCROLL_MARGIN_PX}px`;
+        card.scrollIntoView({ behavior: this.prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest', inline: 'center' });
+        this.waitForCardToSettle(card).then(() => {
+            card.style.scrollMargin = '';
+            if (requestID === this.locateRequestCounter)
+                this.flashCard(card);
+        });
+    }
+    //restarts the flash if it is already running: drop the class, force a reflow so the browser sees it gone, add it again.
+    //the class also lifts the card's z-index over its neighbours (Game.scss), so removing it (on animationend, or when another
+    //card's flash takes over) restores the resting one
+    flashCard(card) {
+        if (this.flashingCard !== card)
+            this.stopFlash();
+        card.classList.remove(CARD_FLASH_CLASS);
+        void card.offsetWidth;
+        card.classList.add(CARD_FLASH_CLASS);
+        if (this.flashingCard === card)
+            return; //its animationend listener is already on
+        //only animationend: a restart cancels the running animation, and a late animationcancel would strip the class off the new one
+        this.flashingCard = card;
+        this.flashEndListener = (event) => {
+            if (event.target === card && event.animationName.startsWith(CARD_FLASH_ANIMATION_PREFIX))
+                this.stopFlash();
+        };
+        card.addEventListener('animationend', this.flashEndListener);
+    }
+    stopFlash() {
+        if (!this.flashingCard)
+            return;
+        this.flashingCard.classList.remove(CARD_FLASH_CLASS);
+        this.flashingCard.removeEventListener('animationend', this.flashEndListener);
+        this.flashingCard = null;
+        this.flashEndListener = null;
+    }
+    isFullyOnScreen(card, topInset) {
+        const rect = card.getBoundingClientRect();
+        return rect.top >= topInset && rect.bottom <= window.innerHeight && rect.left >= 0 && rect.right <= window.innerWidth;
+    }
+    //how much of the viewport's top BGA's status bar covers once it sticks while scrolling (0 when it scrolls with the page)
+    getFixedTopInset() {
+        const pageTitle = document.getElementById('page-title');
+        if (!pageTitle)
+            return 0;
+        const position = getComputedStyle(pageTitle).position;
+        if (position !== 'fixed' && position !== 'sticky')
+            return 0;
+        return Math.max(0, pageTitle.getBoundingClientRect().bottom);
+    }
+    //a smooth scroll gives no reliable end event everywhere (no scrollend on older Safari), so watch the card itself until it stops moving
+    waitForCardToSettle(card) {
+        return new Promise(resolve => {
+            const startTime = performance.now();
+            let lastTop = NaN, lastLeft = NaN, stableFrames = 0;
+            const step = (now) => {
+                const rect = card.getBoundingClientRect();
+                stableFrames = (rect.top === lastTop && rect.left === lastLeft) ? stableFrames + 1 : 0;
+                lastTop = rect.top;
+                lastLeft = rect.left;
+                if (stableFrames >= LOCATE_SCROLL_STABLE_FRAMES || now - startTime >= LOCATE_SCROLL_MAX_WAIT_MS)
+                    resolve();
+                else
+                    requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+        });
+    }
     getHideLink() {
         return {
             linkHTML: '<u>' + _('Hide') + '</u> &nbsp; <i class="fa6 fa-times-circle"></i>',
@@ -2138,6 +2284,7 @@ class AnchorCardsDisplayHandler extends CardIconDisplayHandler {
             this.hideConfirmationBox = null;
         });
     }
+    prefersReducedMotion() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
 }
 
 const SWAP_LINE_THICKNESS = 3; //px

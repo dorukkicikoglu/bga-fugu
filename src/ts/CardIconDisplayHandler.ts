@@ -1,5 +1,10 @@
 import { Game } from "./Game";
 
+//the FLIP below hands its transition to the icon through this custom property rather than an inline transition, so Game.scss can
+//add the hover transitions next to it (.anchored-card-icon) and drop them under prefers-reduced-motion: an inline transition would beat both
+const ICON_FLIP_TRANSITION_PROPERTY = '--icon-flip-transition';
+const ICON_TOOLTIP_DELAY_MS = 400;
+
 export abstract class CardIconDisplayHandler{
   protected iconsContainer: HTMLDivElement;
   private cards: CardInDiscard[];
@@ -15,6 +20,8 @@ export abstract class CardIconDisplayHandler{
   protected abstract getTitleText(): string;
   protected abstract getIconClass(): string;
   protected getHideLink(): { linkHTML: string; onClick: () => void } | null{ return null; }
+  protected setupCardIcon(cardIcon: HTMLDivElement, cardData: CardInDiscard): void{} //listeners on a new icon (eg. click or hover)
+  protected getCardIconActionTooltip(): string | null{ return null; } //BGA's "what happens when I click" tooltip on every icon, already translated
 
   //re-evaluates shouldDisplay() and creates/tears down the container accordingly; subclasses must call
   //this once after their own construction is complete, and again whenever shouldDisplay()'s inputs change (eg. a preference)
@@ -26,6 +33,7 @@ export abstract class CardIconDisplayHandler{
     this.isDisplaying = shouldDisplayNow;
 
     if(!shouldDisplayNow){
+      this.removeCardIconTooltips();
       this.iconsContainer?.remove();
       this.iconsContainer = null;
       return;
@@ -60,6 +68,14 @@ export abstract class CardIconDisplayHandler{
       this.renderCardIcon(cardData);
   }
 
+  private removeCardIconTooltips(){
+    if(!this.iconsContainer || !this.getCardIconActionTooltip())
+      return;
+
+    for(const icon of Array.from(this.iconsContainer.querySelectorAll(`.${this.getIconClass()}[id]`)))
+      this.game.bga.gameui.removeTooltip(icon.id);
+  }
+
   private updateContainerOpacity(){
     const hasCards = !!this.iconsContainer.querySelector('.a-card');
     this.showCardIconsContainer(hasCards);
@@ -90,6 +106,8 @@ export abstract class CardIconDisplayHandler{
     const dummyCard = this.game.createCardDiv(cardData);
     cardIcon.appendChild(dummyCard);
 
+    this.setupCardIcon(cardIcon, cardData);
+
     const nextHigherRankIcon = existingIcons.find(existingIcon => Number(existingIcon.getAttribute('data-rank')) > cardData.rank);
 
     if(nextHigherRankIcon)
@@ -99,18 +117,26 @@ export abstract class CardIconDisplayHandler{
 
     this.updateContainerOpacity();
 
+    //a card is anchored or discarded once, so its number makes a unique id, which BGA tooltips need
+    const actionTooltip = this.getCardIconActionTooltip();
+    if(actionTooltip){
+      cardIcon.id = `${iconClass}-${cardData.card_id}`;
+      this.game.bga.gameui.addTooltip(cardIcon.id, '', actionTooltip, ICON_TOOLTIP_DELAY_MS);
+    }
+
+    //"transform 0s" rather than "none", which the stylesheet's transition lists can't hold next to other entries
     for(const icon of existingIcons){
       const deltaX = previousLefts.get(icon)! - icon.getBoundingClientRect().left;
-      icon.style.transition = 'none';
+      icon.style.setProperty(ICON_FLIP_TRANSITION_PROPERTY, 'transform 0s');
       icon.style.transform = deltaX ? `translateX(${deltaX}px)` : '';
     }
 
     requestAnimationFrame(() => requestAnimationFrame(() => {
       for(const icon of existingIcons){
-        icon.style.transition = 'transform 300ms ease';
+        icon.style.setProperty(ICON_FLIP_TRANSITION_PROPERTY, 'transform 300ms ease');
         icon.style.transform = '';
       }
-      cardIcon.style.transition = 'opacity 300ms ease';
+      cardIcon.style.setProperty(ICON_FLIP_TRANSITION_PROPERTY, 'opacity 300ms ease');
       cardIcon.style.opacity = '1';
     }));
   }

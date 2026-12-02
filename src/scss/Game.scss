@@ -17,6 +17,28 @@ $score-pill-preview-border-width: 2px; //the dashed border of a previewed score:
 $score-pill-preview-fill: #ffffff; //a previewed score's hollow pill: a light fill, the text and dashed border in the owner's color
 $score-pill-dark-text: #1d1d1d; //the pill's text on light owner colors (HandHandler.isLightColor), solid or hollow
 
+//"locate card" flash: a click on an Anchored Cards icon flashes that card in its reef (AnchorCardsDisplayHandler.flashCard)
+$card-flash-duration: 1.2s; //3 pulses in all
+$card-flash-steady-duration: 1s; //prefers-reduced-motion: a steady outline instead of the pulses
+$card-flash-outline-color: #ffd54a;
+$card-flash-outline-width: 3px;
+$card-flash-glow-color: rgba(255, 200, 40, 0.9);
+$card-flash-glow-blur: 16px;
+$card-flash-glow-spread: 6px;
+$card-flash-brightness: 1.15;
+$card-flash-lift: -6px;
+$card-flash-z-index: 19; //above every resting reef card (location_in_hand, 1 to 18), below the swap line (50)
+//Anchored Cards icons on hover, to show they are clickable: same gold as the flash a click sets off
+$card-icon-hover-lift: -3px;
+$card-icon-hover-scale: 1.15;
+$card-icon-pressed-scale: 1.05; //:active, so the click feels physical
+$card-icon-hover-duration: 150ms;
+$card-icon-hover-outline-width: 2px;
+$card-icon-hover-glow: 0 0 8px 2px rgba(255, 200, 40, 0.7);
+$card-icon-hover-z-index: 1; //over its neighbours in the panel, so the scaled icon and its glow aren't covered
+$card-icon-sheen-duration: 400ms; //the light streak sweeping across the icon once per hover
+$card-icon-sheen-color: rgba(255, 255, 255, 0.5);
+
 :root{
 	--player-color: #000000;
     //card glows (see the *-glow-pulse keyframes) and the swap line both read these, so they stay in sync
@@ -59,6 +81,14 @@ body{ background: #221e52; }
 	&.selected-center-card{ outline: 3px solid var(--swap-color); }
 	&.reference-card:before{ background-position-x: -500%; background-position-y: -700%; }
 	&.cloned-card{ position: absolute; z-index: 100; pointer-events: none; }
+
+    //"locate card" flash. the lift is the translate property, not transform, which anchors (rotate(-180deg)) and the game-ended
+    //tilt already own: translate adds to it. !important beats the inline z-index = location_in_hand; dropping the class on
+    //animationend gives that back. the base drop shadow stays under the glow (mirrored on anchors, as they are rotated)
+    &.fugu-card-flash{ --card-flash-base-shadow: 2px 2px 4px #000000; z-index: $card-flash-z-index !important; animation: fugu-card-flash-pulse $card-flash-duration ease-in-out;
+        &[data-state-in-hand="anchor"]{ --card-flash-base-shadow: -2px -2px 4px #000000; }
+        @media (prefers-reduced-motion: reduce){ animation: fugu-card-flash-steady $card-flash-steady-duration linear; }
+    }
 }
 
 //every card in flight is reparented in here for the duration of its animation. the rows can't host it themselves:
@@ -188,7 +218,26 @@ body.desktop_version{
 
 .card-icons-display{ position: relative; transition: opacity 500ms; opacity: 0; width: 100%; text-align: center; border: 1px solid var(--player-color); border-radius: 10px; margin-top: 32px; padding: 30px 0px 10px 0px;
     .discarded-cards-title, .anchored-cards-title, .hide-cards-link{ color: #1a1b52; }
-    .discarded-card-icon, .anchored-card-icon{ margin: -17px 4px 5px 4px; }
+    //--icon-flip-transition: the slide or fade CardIconDisplayHandler sets while an icon joins the row (a custom property, not an inline
+    //transition, so the hover transitions below can sit next to it)
+    .discarded-card-icon, .anchored-card-icon{ margin: -17px 4px 5px 4px; transition: var(--icon-flip-transition, opacity 0s); }
+    //a click flashes the card in its reef. translate and scale, not transform, which the FLIP slide owns. isolation keeps the sheen
+    //clipped to the rounded corners on Safari, which can let a transformed child escape overflow: hidden + border-radius
+    .anchored-card-icon{ position: relative; isolation: isolate; cursor: pointer; outline: $card-icon-hover-outline-width solid transparent;
+        transition: var(--icon-flip-transition, opacity 0s), translate $card-icon-hover-duration ease-out, scale $card-icon-hover-duration ease-out, outline-color $card-icon-hover-duration ease-out, box-shadow $card-icon-hover-duration ease-out;
+        .a-card{ pointer-events: none; } //the icon's own "Show in reef" tooltip and click, not the card's reference tooltip, which would compete with it
+        &::after{ content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-100%); background: linear-gradient(115deg, transparent 30%, $card-icon-sheen-color 50%, transparent 70%); }
+        //hover only where there is a real pointer, so a tap on a phone doesn't leave the icon stuck raised
+        @media (hover: hover){
+            &:hover{ z-index: $card-icon-hover-z-index; translate: 0 $card-icon-hover-lift; scale: $card-icon-hover-scale; outline-color: $card-flash-outline-color; box-shadow: $card-icon-hover-glow;
+                &::after{ animation: card-icon-sheen $card-icon-sheen-duration ease-out; }
+            }
+            &:active{ scale: $card-icon-pressed-scale; }
+        }
+        @media (prefers-reduced-motion: reduce){ transition: var(--icon-flip-transition, opacity 0s);
+            &::after{ display: none; }
+        }
+    }
     .hide-cards-link{ position: absolute; top: 0px; right: 27px; transform: translateY(-50%); font-family: "Roboto", sans-serif; font-size: 14px; cursor: pointer; @include text-shade(#f0f0f0, 2px); @include non-selectable();
         &:hover{ opacity: 0.7; }
     }
@@ -549,6 +598,21 @@ body.mobile_version{
   0% { box-shadow: 0 0 4px 4px var(--glow-anchor); }
   50% { box-shadow: 0 0 8px 8px #1d2ab0; }
   100% { box-shadow: 0 0 4px 4px var(--glow-anchor); }
+}
+
+//3 pulses: no glow → gold outline, outer glow, brighter and lifted → no glow
+@keyframes fugu-card-flash-pulse {
+  0%, 33.333%, 66.667%, 100% { box-shadow: var(--card-flash-base-shadow), 0 0 0 0 rgba($card-flash-outline-color, 0), 0 0 0 0 rgba($card-flash-glow-color, 0); filter: brightness(1); translate: 0 0; }
+  16.667%, 50%, 83.333% { box-shadow: var(--card-flash-base-shadow), 0 0 0 $card-flash-outline-width $card-flash-outline-color, 0 0 $card-flash-glow-blur $card-flash-glow-spread $card-flash-glow-color; filter: brightness($card-flash-brightness); translate: 0 $card-flash-lift; }
+}
+
+@keyframes fugu-card-flash-steady {
+  0%, 100% { box-shadow: var(--card-flash-base-shadow), 0 0 0 $card-flash-outline-width $card-flash-outline-color; }
+}
+
+@keyframes card-icon-sheen {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 
 @keyframes solo-score-flavor-image-rock {

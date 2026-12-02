@@ -372,6 +372,19 @@ body {
   z-index: 100;
   pointer-events: none;
 }
+.a-card.fugu-card-flash {
+  --card-flash-base-shadow: 2px 2px 4px #000000;
+  z-index: 19 !important;
+  animation: fugu-card-flash-pulse 1.2s ease-in-out;
+}
+.a-card.fugu-card-flash[data-state-in-hand=anchor] {
+  --card-flash-base-shadow: -2px -2px 4px #000000;
+}
+@media (prefers-reduced-motion: reduce) {
+  .a-card.fugu-card-flash {
+    animation: fugu-card-flash-steady 1s linear;
+  }
+}
 
 #card-animation-layer {
   position: absolute;
@@ -721,6 +734,48 @@ body {
 }
 .card-icons-display .discarded-card-icon, .card-icons-display .anchored-card-icon {
   margin: -17px 4px 5px 4px;
+  transition: var(--icon-flip-transition, opacity 0s);
+}
+.card-icons-display .anchored-card-icon {
+  position: relative;
+  isolation: isolate;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  transition: var(--icon-flip-transition, opacity 0s), translate 150ms ease-out, scale 150ms ease-out, outline-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+.card-icons-display .anchored-card-icon .a-card {
+  pointer-events: none;
+}
+.card-icons-display .anchored-card-icon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: translateX(-100%);
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.5) 50%, transparent 70%);
+}
+@media (hover: hover) {
+  .card-icons-display .anchored-card-icon:hover {
+    z-index: 1;
+    translate: 0 -3px;
+    scale: 1.15;
+    outline-color: #ffd54a;
+    box-shadow: 0 0 8px 2px rgba(255, 200, 40, 0.7);
+  }
+  .card-icons-display .anchored-card-icon:hover::after {
+    animation: card-icon-sheen 400ms ease-out;
+  }
+  .card-icons-display .anchored-card-icon:active {
+    scale: 1.05;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-icons-display .anchored-card-icon {
+    transition: var(--icon-flip-transition, opacity 0s);
+  }
+  .card-icons-display .anchored-card-icon::after {
+    display: none;
+  }
 }
 .card-icons-display .hide-cards-link {
   position: absolute;
@@ -1569,6 +1624,31 @@ body.mobile_version .log.center-card-replaced-log, body.mobile_version .gamelogr
   }
   100% {
     box-shadow: 0 0 4px 4px var(--glow-anchor);
+  }
+}
+@keyframes fugu-card-flash-pulse {
+  0%, 33.333%, 66.667%, 100% {
+    box-shadow: var(--card-flash-base-shadow), 0 0 0 0 rgba(255, 213, 74, 0), 0 0 0 0 rgba(255, 200, 40, 0);
+    filter: brightness(1);
+    translate: 0 0;
+  }
+  16.667%, 50%, 83.333% {
+    box-shadow: var(--card-flash-base-shadow), 0 0 0 3px #ffd54a, 0 0 16px 6px rgba(255, 200, 40, 0.9);
+    filter: brightness(1.15);
+    translate: 0 -6px;
+  }
+}
+@keyframes fugu-card-flash-steady {
+  0%, 100% {
+    box-shadow: var(--card-flash-base-shadow), 0 0 0 3px #ffd54a;
+  }
+}
+@keyframes card-icon-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
   }
 }
 @keyframes solo-score-flavor-image-rock {
