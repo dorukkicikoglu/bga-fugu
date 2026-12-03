@@ -3,7 +3,11 @@
 $score-pill-fade-duration: 0.2s; //the score pill's colors fading into a preview, and its preview part ("→ -12") fading in (or out before a longer preview)
 $score-pill-resize-duration: 0.25s; //the score pill's width growing (expanding into a preview; ease-out; PlayerHandler.setScorePillContent times its steps from these durations)
 $score-pill-collapse-duration: 0.125s; //...and the collapse out of a preview, in one step: colors, the removed text narrowing and fading, the width (PlayerHandler.collapseScorePill); also a shorter preview's shrink
-$score-pill-arrow-gap: 0.28em; //on each side of the preview's arrow, about a space
+$score-pill-gap: 0.3em; //the score pill's flex gap: on each side of the preview's arrow (svg, HandHandler.SCORE_ARROW_SVG)
+$score-pill-star-gap: 2px; //...but the star sits this close to the number
+$score-pill-star-height: 0.52em; //the star's ink height (svg, HandHandler.SCORE_STAR_SVG), about the old ★ glyph's
+$score-pill-arrow-width: 0.72em; //the preview arrow's ink width; its height follows (16:10)
+$score-pill-icon-offset-y: -0.03em; //the star and arrow raised by this much: at line-height 1, Roboto's digits sit above the line box's centre, where flex centring puts the svgs
 $score-pill-inset-right: 27px; //the score pill's distance from the Reef's right edge, mirroring the title's left: 27px
 $score-pill-border-width: 1px; //the score pill's solid border, showing a real score
 $score-pill-padding-top: 3px;
@@ -107,16 +111,21 @@ body{ background: #221e52; }
         //No z-index, like the title: it stays out of the cards' stacking. line-height 1 keeps the star's taller fallback-font
         //metrics from growing it. Anchored by its right edge, so a longer text (a preview's "-13 → -12") grows it to the left;
         //PlayerHandler.setScorePillContent animates that width (overflow hidden while it is narrower than its content)
-        .reef-score-pill{ position: absolute; top: 0px; right: $score-pill-inset-right; transform: translateY(-50%); display: flex; align-items: center; white-space: nowrap; overflow: hidden; font-family: "Roboto", sans-serif; color: #ffffff; font-size: 22px; line-height: 1; text-shadow: none; background-color: var(--hand-owner-color); border: $score-pill-border-width solid color-mix(in srgb, var(--hand-owner-color) 75%, #000000); border-radius: 999px; padding: $score-pill-padding-top $score-pill-padding-x $score-pill-padding-bottom $score-pill-padding-x; transition: background-color var(--score-pill-color-duration, #{$score-pill-fade-duration}) var(--score-pill-color-easing, ease), border-color var(--score-pill-color-duration, #{$score-pill-fade-duration}) var(--score-pill-color-easing, ease), color var(--score-pill-color-duration, #{$score-pill-fade-duration}) var(--score-pill-color-easing, ease), width var(--score-pill-width-duration, #{$score-pill-resize-duration}) ease-out; @include non-selectable();
+        .reef-score-pill{ position: absolute; top: 0px; right: $score-pill-inset-right; transform: translateY(-50%); display: flex; align-items: center; gap: $score-pill-gap; white-space: nowrap; overflow: hidden; font-family: "Roboto", sans-serif; color: #ffffff; font-size: 22px; line-height: 1; text-shadow: none; background-color: var(--hand-owner-color); border: $score-pill-border-width solid color-mix(in srgb, var(--hand-owner-color) 75%, #000000); border-radius: 999px; padding: $score-pill-padding-top $score-pill-padding-x $score-pill-padding-bottom $score-pill-padding-x; transition: background-color var(--score-pill-color-duration, #{$score-pill-fade-duration}) var(--score-pill-color-easing, ease), border-color var(--score-pill-color-duration, #{$score-pill-fade-duration}) var(--score-pill-color-easing, ease), color var(--score-pill-color-duration, #{$score-pill-fade-duration}) var(--score-pill-color-easing, ease), width var(--score-pill-width-duration, #{$score-pill-resize-duration}) ease-out; @include non-selectable();
             --score-pill-fade-duration: #{$score-pill-fade-duration}; --score-pill-resize-duration: #{$score-pill-resize-duration}; --score-pill-collapse-duration: #{$score-pill-collapse-duration}; //read by PlayerHandler for its step timers
-            //spacing is in margins, not a flex gap, so a span narrowing to nothing in a collapse leaves no gap behind
-            .reef-score-star{ font-size: 0.55em; margin-right: 2px; } //about the height of the number's lowercase letters
-            //"→ -12": the arrow and the previewed number, each its own span (a collapse removes either "→ 30" or "23 →"), each out
-            //of the layout while empty, so the real score alone sizes the pill
-            .reef-score-preview-part{ display: flex; align-items: center; opacity: 0; transition: opacity $score-pill-fade-duration ease-out;
+            //spacing is the flex gap, never spaces in the text (a collapse takes a removed span's gap back with a negative margin,
+            //PlayerHandler.collapseScorePill). The star and arrow are svgs in currentColor, raised to the digits' centre
+            .reef-score-star{ display: flex; margin-right: calc(#{$score-pill-star-gap} - #{$score-pill-gap});
+                svg{ display: block; height: $score-pill-star-height; width: $score-pill-star-height * 1.0515; translate: 0 $score-pill-icon-offset-y; }
+            }
+            //"→ -12": the arrow and the previewed number, each its own span (a collapse removes either "→ 30" or "23 →"). Out of the
+            //layout with no preview (reef-score-preview-part-empty), so the real score alone sizes the pill
+            .reef-score-preview-part{ display: flex; align-items: center; gap: $score-pill-gap; opacity: 0; transition: opacity $score-pill-fade-duration ease-out;
                 &.reef-score-preview-part-shown{ opacity: 1; }
-                .reef-score-arrow{ margin: 0 $score-pill-arrow-gap; }
-                .reef-score-arrow:empty, .reef-score-preview-value:empty{ display: none; }
+                &.reef-score-preview-part-empty{ display: none; }
+                .reef-score-arrow{ display: flex;
+                    svg{ display: block; width: $score-pill-arrow-width; height: $score-pill-arrow-width * 0.625; translate: 0 $score-pill-icon-offset-y; }
+                }
             }
             @media (prefers-reduced-motion: reduce){ transition: none; .reef-score-preview-part{ transition: none; } }
             //[BGA] a previewed score (the swap's result, PlayerHandler.refreshScorePill: "★ -13 → -12"): hollow, a light fill with the

@@ -9,6 +9,11 @@ export class HandHandler{
     private static readonly CONTRACTED_SHIFT_CARD_PERCENT = 10; //...and then its facedown cards move this much of the card height further from the other row, see .reef-contracted in Game.scss
     private static readonly AVATAR_SIZE = 184; //BGA serves avatars at 32, 50, 92 and 184 px: the board's 32 would blur in the Reef title circle
     private static readonly LIGHT_COLOR_LUMINANCE = 0.3; //relative luminance above which white text on the color falls under a 3:1 contrast: the avatar initial gets dark text instead
+    //the score pill's star and preview arrow are drawn, not typed: Roboto has neither ★ nor →, and each platform's fallback font
+    //sets them at its own size and height (low and small on Android). viewBoxes are tight to the shapes, so the CSS size is the
+    //ink size ($score-pill-star-height, $score-pill-arrow-width in Game.scss); currentColor follows the pill's text color
+    private static readonly SCORE_STAR_SVG = '<svg viewBox="0 0 19.02 18.09" aria-hidden="true" focusable="false"><path d="M9.51 0.00 11.98 6.60 19.02 6.91 13.51 11.30 15.39 18.09 9.51 14.20 3.63 18.09 5.52 11.30 0.00 6.91 7.04 6.60Z" fill="currentColor"/></svg>';
+    private static readonly SCORE_ARROW_SVG = '<svg viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M1 5H15M10.5 1L15 5L10.5 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
     private handContainer: HTMLDivElement;
     private cardsContainer: HTMLDivElement;
@@ -39,7 +44,7 @@ export class HandHandler{
                         <div class="my-hand-title-text">${handTitleText}</div>
                     </span>
                 </div>
-                <span class="reef-score-pill" id="reef-score-pill-${this.owner.getPlayerID()}"><span class="reef-score-star" aria-hidden="true">★</span><span class="reef-score-value"></span><span class="reef-score-preview-part"><span class="reef-score-arrow"></span><span class="reef-score-preview-value"></span></span></span>
+                <span class="reef-score-pill" id="reef-score-pill-${this.owner.getPlayerID()}"><span class="reef-score-star">${HandHandler.SCORE_STAR_SVG}</span><span class="reef-score-value"></span><span class="reef-score-preview-part reef-score-preview-part-empty"><span class="reef-score-arrow">${HandHandler.SCORE_ARROW_SVG}</span><span class="reef-score-preview-value"></span></span></span>
                 <div class="cards-container"></div>
             `;
             this.fillAvatar(this.handContainer.querySelector('.reef-player-avatar') as HTMLSpanElement);

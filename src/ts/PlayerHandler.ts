@@ -3,6 +3,7 @@ import { HandHandler } from "./HandHandler";
 
 export class PlayerHandler{
     private static readonly SCORE_PILL_PART_SHOWN_CLASS = 'reef-score-preview-part-shown'; //the preview part ("→ -12": arrow and previewed number) faded in (Game.scss)
+    private static readonly SCORE_PILL_PART_EMPTY_CLASS = 'reef-score-preview-part-empty'; //...and out of the layout with no preview, so its gap goes too
     private static readonly SCORE_PILL_SETTLE_MARGIN_MS = 50; //each step waits on a timer a little longer than its CSS transition, since an interrupted transition never fires transitionend
 
     private overallPlayerBoard: HTMLDivElement;
@@ -176,23 +177,26 @@ export class PlayerHandler{
     //out, all over the collapse duration with the same ease-out. The pill stays at auto width, so it follows its content frame
     //by frame and ends with it. What stays is the number the pill ends on, never clipped: a cancelled preview keeps the score
     //and loses "→ 30"; a confirmed swap's new score is the previewed number, so "30" stays where it is (the pill is anchored by
-    //its right edge) and "23 →" goes. Each removed span clips only itself (overflow hidden), from its own right side
+    //its right edge) and "23 →" goes. Each removed span clips only itself (overflow hidden), from its own right side.
+    //The spacing is a flex gap, which stays beside an item even at 0 width, so each removed span also takes one gap back with
+    //a negative margin: the one after it while something follows it, else the one before it
     private collapseScorePill(animationID: number, valueText: string): void{
-        const { valueSpan, arrowSpan, previewValueSpan } = this.getScorePillParts();
+        const { valueSpan, previewPart, arrowSpan, previewValueSpan } = this.getScorePillParts();
         const keepPreviewValue = valueText !== valueSpan.textContent && valueText === previewValueSpan.textContent;
         if(!keepPreviewValue)
             valueSpan.textContent = valueText; //normally unchanged (a cancelled preview); a new score that isn't the previewed one shows at once
-        const removedSpans = keepPreviewValue ? [valueSpan, arrowSpan] : [arrowSpan, previewValueSpan];
+        const removedSpans = keepPreviewValue ? [valueSpan, arrowSpan] : [previewPart];
         const durationMs = this.getScorePillDurationMs('--score-pill-collapse-duration');
 
         this.scorePill.style.width = ''; //auto: the pill follows its content
-        for(const span of removedSpans){
+        const endMargins = removedSpans.map(span => {
             const style = getComputedStyle(span);
             Object.assign(span.style, { transition: 'none', overflow: 'hidden', minWidth: '0px', width: style.width, marginLeft: style.marginLeft, marginRight: style.marginRight });
-        }
+            const gap = -(parseFloat(getComputedStyle(span.parentElement).columnGap) || 0) + 'px';
+            return span.nextElementSibling ? { marginLeft: '0px', marginRight: gap } : { marginLeft: gap, marginRight: '0px' };
+        });
         void this.scorePill.offsetWidth; //commit the start sizes, so the end sizes below transition from them
-        for(const span of removedSpans)
-            Object.assign(span.style, { transition: `width ${durationMs}ms ease-out, margin ${durationMs}ms ease-out, opacity ${durationMs}ms ease-out`, width: '0px', marginLeft: '0px', marginRight: '0px', opacity: '0' });
+        removedSpans.forEach((span, i) => Object.assign(span.style, { transition: `width ${durationMs}ms ease-out, margin ${durationMs}ms ease-out, opacity ${durationMs}ms ease-out`, width: '0px', opacity: '0', ...endMargins[i] }));
 
         this.scorePillCollapse = {
             valueText,
@@ -241,10 +245,10 @@ export class PlayerHandler{
     }
 
     private writeScorePillContent(valueText: string, previewText: string | null): void{
-        const { valueSpan, arrowSpan, previewValueSpan } = this.getScorePillParts();
+        const { valueSpan, previewPart, previewValueSpan } = this.getScorePillParts();
         valueSpan.textContent = valueText;
-        arrowSpan.textContent = previewText === null ? '' : '→';
         previewValueSpan.textContent = previewText ?? '';
+        previewPart.classList.toggle(PlayerHandler.SCORE_PILL_PART_EMPTY_CLASS, previewText === null); //the arrow (an svg) stays in it for good
     }
 
     //the pill's width at auto for some content, on a hidden copy, so the pill itself (and a running transition) is untouched
@@ -253,8 +257,8 @@ export class PlayerHandler{
         copy.removeAttribute('id');
         copy.style.cssText = 'width: auto; visibility: hidden; transition: none;';
         copy.querySelector('.reef-score-value').textContent = valueText;
-        copy.querySelector('.reef-score-arrow').textContent = previewText === null ? '' : '→';
         copy.querySelector('.reef-score-preview-value').textContent = previewText ?? '';
+        copy.querySelector('.reef-score-preview-part').classList.toggle(PlayerHandler.SCORE_PILL_PART_EMPTY_CLASS, previewText === null);
         this.scorePill.parentElement.appendChild(copy);
         const width = parseFloat(getComputedStyle(copy).width);
         copy.remove();
