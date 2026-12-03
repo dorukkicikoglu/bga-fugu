@@ -26,7 +26,7 @@ export class Game {
     public swapLineHandler: SwapLineHandler;
     public logMutationObserver: LogMutationObserver;
     private endGameScoringHandler: EndGameScoringHandler;
-    private tooltipHandler: TooltipHandler;
+    public tooltipHandler: TooltipHandler;
     public prefHandler: PrefHandler;
     public backgroundHandler: BackgroundHandler;
     public soloDiscardDisplayHandler: SoloDiscardDisplayHandler;

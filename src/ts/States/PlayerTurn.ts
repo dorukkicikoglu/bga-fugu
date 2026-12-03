@@ -204,13 +204,13 @@ export class PlayerTurn {
             .replace('${playerCount}', playerCount.toString())
             .replace('${max}', deckLength.toString());
         //.tooltip-wrapper gives it the same gradient background (and arrow) as the cards' tooltip
-        this.bga.gameui.addTooltipHtml(PlayerTurn.MAX_INDICATOR_ID, `<div class="tooltip-wrapper"><div class="status-max-tooltip-text">${tooltipText}</div></div>`);
+        this.game.tooltipHandler.addTooltipHtml(PlayerTurn.MAX_INDICATOR_ID, `<div class="tooltip-wrapper"><div class="status-max-tooltip-text">${tooltipText}</div></div>`);
         this.maxIndicatorTooltipAdded = true;
     }
 
     private removeMaxIndicator(): void {
         if(this.maxIndicatorTooltipAdded){ //tracked separately: the framework may already have emptied #generalactions
-            this.bga.gameui.removeTooltip(PlayerTurn.MAX_INDICATOR_ID);
+            this.game.tooltipHandler.removeTooltip(PlayerTurn.MAX_INDICATOR_ID);
             this.maxIndicatorTooltipAdded = false;
         }
 

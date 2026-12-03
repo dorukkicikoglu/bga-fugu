@@ -1,4 +1,5 @@
 import { Game } from "./Game";
+import { BottomTooltipSection } from "./TooltipHandler";
 
 //the FLIP below hands its transition to the icon through this custom property rather than an inline transition, so Game.scss can
 //add the hover transitions next to it (.anchored-card-icon) and drop them under prefers-reduced-motion: an inline transition would beat both
@@ -73,7 +74,15 @@ export abstract class CardIconDisplayHandler{
       return;
 
     for(const icon of Array.from(this.iconsContainer.querySelectorAll(`.${this.getIconClass()}[id]`)))
-      this.game.bga.gameui.removeTooltip(icon.id);
+      this.game.tooltipHandler.removeTooltip(icon.id);
+  }
+
+  //in the bottom panel (Safari mobile), every icon shares one section: the panel's title, then what a tap does
+  private getCardIconBottomTooltip(actionTooltip: string): BottomTooltipSection{
+    return {
+      key: this.getContainerId(),
+      html: `<div class="bottom-tooltip-title">${this.getTitleText()}</div><div class="bottom-tooltip-text bottom-tooltip-action">${actionTooltip}</div>`,
+    };
   }
 
   private updateContainerOpacity(){
@@ -121,7 +130,7 @@ export abstract class CardIconDisplayHandler{
     const actionTooltip = this.getCardIconActionTooltip();
     if(actionTooltip){
       cardIcon.id = `${iconClass}-${cardData.card_id}`;
-      this.game.bga.gameui.addTooltip(cardIcon.id, '', actionTooltip, ICON_TOOLTIP_DELAY_MS);
+      this.game.tooltipHandler.addTooltip(cardIcon.id, '', actionTooltip, ICON_TOOLTIP_DELAY_MS, this.getCardIconBottomTooltip(actionTooltip));
     }
 
     //"transform 0s" rather than "none", which the stylesheet's transition lists can't hold next to other entries

@@ -1,6 +1,8 @@
 import { Game } from "./Game";
 
 export class EndGameScoringHandler{
+    private static readonly ICON_TOOLTIP_DELAY_MS = 400; //the score type icons' tooltips
+
     private endGameScoring: EndGameScoreData;
     private scoreContainer: HTMLDivElement;
     private thead: HTMLTableSectionElement;
@@ -112,6 +114,8 @@ export class EndGameScoringHandler{
             totalScore: _('Total Score'),
         };
 
+        const iconTooltips: { iconTooltipClass: string; iconHTML: string; tooltipText: string }[] = [];
+
         // Add score rows
         for(let i = 0; i < this.scoringRowNames.length; i++) {
             const row = document.createElement('tr');
@@ -124,9 +128,10 @@ export class EndGameScoringHandler{
             const iconTooltipClass = `score-type-icon-${scoreType}`;
             const iconClass = `score-type-icon ${iconTooltipClass}` + (isSoloDifficultyPenalty ? ' a-card' : '');
             const facedownAttr = isSoloDifficultyPenalty ? ' data-state-in-hand="facedown"' : '';
+            const iconHTML = `<div class="${iconClass}" data-score-type="${scoreType}"${facedownAttr}></div>`;
             row.innerHTML = `
                 <td class="score-type-icon-cell">
-                    <div class="${iconClass}" data-score-type="${scoreType}"${facedownAttr}></div>
+                    ${iconHTML}
                 </td>`;
 
             for(let player_id in this.game.players) {
@@ -139,10 +144,17 @@ export class EndGameScoringHandler{
             this.tbody.appendChild(row);
 
             const tooltipText = scoreTypeTooltips[scoreType];
-            if(tooltipText){
-                this.game.bga.gameui.addTooltipToClass(iconTooltipClass, tooltipText, '', 400);
-            }
+            if(tooltipText)
+                iconTooltips.push({ iconTooltipClass, iconHTML, tooltipText });
         }
+
+        //in the bottom panel (Safari mobile), one legend for the whole table: each icon with its tooltip
+        const legendHTML = '<div class="score-type-legend">' + iconTooltips.map(({ iconHTML, tooltipText }) =>
+            `<div class="score-type-legend-row">${iconHTML}<div class="bottom-tooltip-text">${tooltipText}</div></div>`
+        ).join('') + '</div>';
+
+        for(const { iconTooltipClass, tooltipText } of iconTooltips)
+            this.game.tooltipHandler.addTooltipToClass(iconTooltipClass, tooltipText, '', EndGameScoringHandler.ICON_TOOLTIP_DELAY_MS, { key: 'end-game-score-types', html: legendHTML });
     }
 
     private bindShowHideButtons() {

@@ -990,10 +990,6 @@ body.current_player_is_active:not(.lockedInterface) #center-container .center-ca
 .end-game-score-container table tbody td.score-type-icon-cell .score-type-icon {
   background-image: url("img/score_icons.webp");
   background-size: 600% 100%;
-  margin: auto;
-  width: 42px;
-  height: 42px;
-  margin-top: -2px;
 }
 .end-game-score-container table tbody td.score-type-icon-cell .score-type-icon[data-score-type=bannerfish] {
   background-position: 0% 0%;
@@ -1015,10 +1011,18 @@ body.current_player_is_active:not(.lockedInterface) #center-container .center-ca
   --card-width: 16px;
   width: var(--card-width);
   height: calc(var(--card-width) * 2);
-  margin-top: 2px;
 }
 .end-game-score-container table tbody td.score-type-icon-cell .score-type-icon[data-score-type=totalScore] {
   background-position: -500% 0%;
+}
+.end-game-score-container table tbody td.score-type-icon-cell .score-type-icon {
+  margin: auto;
+  width: 42px;
+  height: 42px;
+  margin-top: -2px;
+}
+.end-game-score-container table tbody td.score-type-icon-cell .score-type-icon[data-score-type=soloDifficultyPenalty] {
+  margin-top: 2px;
 }
 .end-game-score-container table tbody td .cell-total {
   font-size: 24px;
@@ -1172,23 +1176,95 @@ body.current_player_is_active:not(.lockedInterface) #center-container .center-ca
   text-indent: 3px;
 }
 
-.safari-mobile-revealed-cards-container {
-  display: none;
-}
-
-.mobile_version.safari-browser #page-content {
-  min-height: 270vh;
-}
-.mobile_version.safari-browser #page-content .safari-mobile-revealed-cards-container {
-  display: block;
-  background: var(--bg-gradient-tooltip);
-  padding: 10px;
+#bottom-tooltips-panel {
+  box-sizing: border-box;
   width: 390px;
+  max-width: 100%;
   margin: auto;
-  margin-top: 80vh;
+  margin-top: 10vh;
+  margin-top: 10svh;
+  padding: 4px 10px;
+  background: var(--bg-gradient-tooltip);
+  outline: 0.5px solid #ffffff;
 }
-.mobile_version.safari-browser #page-content .safari-mobile-revealed-cards-container .tooltip-wrapper {
-  max-width: unset;
+#bottom-tooltips-panel .bottom-tooltip-section {
+  padding: 8px 0px;
+}
+#bottom-tooltips-panel .bottom-tooltip-section + .bottom-tooltip-section {
+  border-top: 1px solid rgba(255, 255, 255, 0.6);
+}
+#bottom-tooltips-panel .tooltip-wrapper {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  outline: none;
+}
+#bottom-tooltips-panel .bottom-tooltip-title {
+  font-size: 18px;
+  font-weight: bold;
+  color: #121635;
+  text-align: center;
+}
+#bottom-tooltips-panel .bottom-tooltip-text {
+  font-size: 16px;
+  color: #121635;
+  text-align: center;
+}
+#bottom-tooltips-panel .bottom-tooltip-action {
+  font-style: italic;
+}
+#bottom-tooltips-panel .score-type-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  width: fit-content;
+  margin: auto;
+}
+#bottom-tooltips-panel .score-type-legend .score-type-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#bottom-tooltips-panel .score-type-legend .score-type-legend-row .score-type-icon {
+  background-image: url("img/score_icons.webp");
+  background-size: 600% 100%;
+}
+#bottom-tooltips-panel .score-type-legend .score-type-legend-row .score-type-icon[data-score-type=bannerfish] {
+  background-position: 0% 0%;
+}
+#bottom-tooltips-panel .score-type-legend .score-type-legend-row .score-type-icon[data-score-type=pufferfish] {
+  background-position: -100% 0%;
+}
+#bottom-tooltips-panel .score-type-legend .score-type-legend-row .score-type-icon[data-score-type=octopus] {
+  background-position: -200% 0%;
+}
+#bottom-tooltips-panel .score-type-legend .score-type-legend-row .score-type-icon[data-score-type=corals] {
+  background-position: -300% 0%;
+}
+#bottom-tooltips-panel .score-type-legend .score-type-legend-row .score-type-icon[data-score-type=anchor] {
+  background-position: -400% 0%;
+}
+#bottom-tooltips-panel .score-type-legend .score-type-legend-row .score-type-icon[data-score-type=soloDifficultyPenalty] {
+  background-image: none;
+  --card-width: 16px;
+  width: var(--card-width);
+  height: calc(var(--card-width) * 2);
+}
+#bottom-tooltips-panel .score-type-legend .score-type-legend-row .score-type-icon[data-score-type=totalScore] {
+  background-position: -500% 0%;
+}
+#bottom-tooltips-panel .score-type-legend .score-type-legend-row .score-type-icon {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+}
+#bottom-tooltips-panel .score-type-legend .score-type-legend-row .score-type-icon[data-score-type=soloDifficultyPenalty] {
+  margin: 0px 8px;
+}
+#bottom-tooltips-panel .score-type-legend .score-type-legend-row .bottom-tooltip-text {
+  text-align: left;
 }
 
 .a-modal-box {

@@ -17,6 +17,14 @@ $score-pill-preview-border-width: 2px; //the dashed border of a previewed score:
 $score-pill-preview-fill: #ffffff; //a previewed score's hollow pill: a light fill, the text and dashed border in the owner's color
 $score-pill-dark-text: #1d1d1d; //the pill's text on light owner colors (HandHandler.isLightColor), solid or hollow
 
+//bottom tooltip panel (Safari mobile, TooltipHandler): every tooltip shown after the play area instead of on a tap
+$bottom-tooltips-width: 390px;
+$bottom-tooltips-offset-top-percent: 10; //its distance below the reefs, in % of the screen height: svh (Safari's toolbar shown), so it doesn't change as the toolbar hides on scroll
+$bottom-tooltips-padding-x: 10px;
+$bottom-tooltips-section-padding-y: 8px;
+$bottom-tooltips-divider-color: rgba(255, 255, 255, 0.6); //the line between two sections
+$bottom-tooltips-legend-icon-size: 32px; //the end-game score type icons in its legend
+
 //"locate card" flash: a click on an Anchored Cards icon flashes that card in its reef (AnchorCardsDisplayHandler.flashCard)
 $card-flash-duration: 1.2s; //3 pulses in all
 $card-flash-steady-duration: 1s; //prefers-reduced-motion: a steady outline instead of the pulses
@@ -59,6 +67,16 @@ $card-icon-sheen-color: rgba(255, 255, 255, 0.5);
 @mixin text-shade($color, $size) { text-shadow: #{$size} 0 $color, -#{$size} 0 $color, 0 #{$size} $color, 0 -#{$size} $color, #{($size / 2)} #{($size / 2)} $color, -#{($size / 2)} -#{($size / 2)} $color, #{($size / 2)} -#{($size / 2)} $color, -#{($size / 2)} #{($size / 2)} $color; }
 @mixin non-selectable() { -webkit-touch-callout: none; -webkit-user-select: none; -khtml-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; }
 @mixin pearl-background(){ background: radial-gradient(ellipse farthest-corner at right bottom, #E8F4FC 0%, #D6EAF8 8%, #C9E4F5 25%, #EAF6FB 40%, transparent 80%), radial-gradient(ellipse farthest-corner at left top, #FFFFFF 0%, #F4FBFF 8%, #DCEEFA 25%, #B8DCEF 62.5%, #A9C9D9 100%); }
+//the end-game table's score type icons (score_icons.webp), also shown in the bottom tooltip panel's legend; the solo penalty's is a facedown card
+@mixin score-type-icon-sprite(){ background-image: url("img/score_icons.webp"); background-size: 600% 100%;
+    &[data-score-type="bannerfish"]{ background-position: 0% 0%; }
+    &[data-score-type="pufferfish"]{ background-position: -100% 0%; }
+    &[data-score-type="octopus"]{ background-position: -200% 0%; }
+    &[data-score-type="corals"]{ background-position: -300% 0%; }
+    &[data-score-type="anchor"]{ background-position: -400% 0%; }
+    &[data-score-type="soloDifficultyPenalty"]{ background-image: none; --card-width: 16px; width: var(--card-width); height: calc(var(--card-width) * 2); }
+    &[data-score-type="totalScore"]{ background-position: -500% 0%; }
+}
 
 body{ background: #221e52; }
 #game_play_area{ padding-bottom: 150vh;}
@@ -347,14 +365,8 @@ body.current_player_is_active:not(.lockedInterface){
                 *[row-index="8"]{ font-size: 18px; }
                 
                 &.score-type-icon-cell{ width: 72px; display: inline-block;
-                    .score-type-icon{ background-image: url("img/score_icons.webp"); background-size: 600% 100%; margin: auto; width: 42px; height: 42px; margin-top: -2px;
-						&[data-score-type="bannerfish"]{ background-position: 0% 0%; }
-						&[data-score-type="pufferfish"]{ background-position: -100% 0%; }
-						&[data-score-type="octopus"]{ background-position: -200% 0%; }
-						&[data-score-type="corals"]{ background-position: -300% 0%; }
-						&[data-score-type="anchor"]{ background-position: -400% 0%; }
-                        &[data-score-type="soloDifficultyPenalty"]{ background-image: none; --card-width: 16px; width: var(--card-width); height: calc(var(--card-width) * 2); margin-top: 2px; }
-						&[data-score-type="totalScore"]{ background-position: -500% 0%; }
+                    .score-type-icon{ @include score-type-icon-sprite(); margin: auto; width: 42px; height: 42px; margin-top: -2px;
+                        &[data-score-type="soloDifficultyPenalty"]{ margin-top: 2px; }
                     }
                 }
                 .cell-total{ font-size: 24px; transition: opacity 0.2s ease; }
@@ -406,10 +418,23 @@ body.current_player_is_active:not(.lockedInterface){
 		.tooltip-title{ font-size: 16px; text-indent: 3px; }
 	}
 }
-.safari-mobile-revealed-cards-container{ display: none; }
-.mobile_version.safari-browser #page-content{ min-height: 270vh;
-	.safari-mobile-revealed-cards-container{ display: block; background: var(--bg-gradient-tooltip); padding: 10px; width: 390px; margin: auto; margin-top: 80vh; 
-		.tooltip-wrapper{ max-width: unset; }
+//Safari mobile only (TooltipHandler creates it there): every tooltip as a section of one panel after the play area, since dijit tooltips
+//sometimes never show on a tap. #game_play_area's padding-bottom leaves room to scroll to it
+#bottom-tooltips-panel{ box-sizing: border-box; width: $bottom-tooltips-width; max-width: 100%; margin: auto; margin-top: #{$bottom-tooltips-offset-top-percent}vh; margin-top: #{$bottom-tooltips-offset-top-percent}svh; padding: 4px $bottom-tooltips-padding-x; background: var(--bg-gradient-tooltip); outline: 0.5px solid #ffffff;
+	.bottom-tooltip-section{ padding: $bottom-tooltips-section-padding-y 0px;
+		& + .bottom-tooltip-section{ border-top: 1px solid $bottom-tooltips-divider-color; }
+	}
+	.tooltip-wrapper{ min-width: 0; margin: 0; padding: 0; background: none; outline: none; } //the panel already is the tooltip box
+	.bottom-tooltip-title{ font-size: 18px; font-weight: bold; color: #121635; text-align: center; }
+	.bottom-tooltip-text{ font-size: 16px; color: #121635; text-align: center; }
+	.bottom-tooltip-action{ font-style: italic; }
+	.score-type-legend{ display: flex; flex-direction: column; gap: 6px; align-items: flex-start; width: fit-content; margin: auto;
+		.score-type-legend-row{ display: flex; align-items: center; gap: 10px;
+			.score-type-icon{ @include score-type-icon-sprite(); flex-shrink: 0; width: $bottom-tooltips-legend-icon-size; height: $bottom-tooltips-legend-icon-size;
+				&[data-score-type="soloDifficultyPenalty"]{ margin: 0px calc(($bottom-tooltips-legend-icon-size - 16px) / 2); }
+			}
+			.bottom-tooltip-text{ text-align: left; }
+		}
 	}
 }
 //end tooltip
